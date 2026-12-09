@@ -18,22 +18,23 @@ NAV's capabilities are defined by **stable contracts** and **replaceable impleme
 
 NAV is moving toward a future where it maintains continuity across:
 
-```
+```text
 Context → Memory → Identity → Environment → Device → Runtime → Continuity
 ```
 
-Some of these layers are implemented today. Others represent the architectural direction of the project. The current implementation status of each layer is documented in the sprint completion reports under [`docs/`](docs/).
+Some of these layers are implemented today. Others represent the architectural direction of the project. The current implementation status of each layer is documented in the sprint completion reports under [docs/](docs/).
 
 ---
 
 ## Current State
 
 | Field | Value |
-|---|---|
-| **Version** | v2.7 |
-| **Latest Sprint** | S30 — Observation |
-| **Commit** | `0a642ca` |
-| **Status** | **COMPLETE · SHIPPED · FROZEN** |
+| :--- | :--- |
+| **Version** | `v2.8` |
+| **Latest Frozen Sprint** | S31 — Project Introspection & Architectural Reconnaissance |
+| **Current Active Sprint** | S32 — Engineering Hardening & Baseline Stabilization |
+| **Baseline Tag** | `v2.8` |
+| **Status** | **STABILIZING · HARDENING · AUDITED** |
 
 ---
 
@@ -41,29 +42,29 @@ Some of these layers are implemented today. Others represent the architectural d
 
 NAV's cognitive capabilities follow an explicit eight-stage trajectory, each delivered as a discrete sprint with its own contract, implementation, and test suite:
 
-```
-  Acquire  (S23)
-     ↓
-  Represent (S24)
-     ↓
-  Synthesize (S25)
-     ↓
-  Compare   (S26)
-     ↓
-  Reason    (S27)
-     ↓
-  Decide    (S28)
-     ↓
-  Act       (S29)
-     ↓
-  Observe   (S30)
+```text
+Acquire (S23)    — External Information Discovery & Retrieval
+   ↓
+Represent (S24)  — Structured Evidence Representation
+   ↓
+Synthesize (S25) — Multi-Source Synthesis & Conflict Resolution
+   ↓
+Compare (S26)    — Comparative Intelligence & Difference Evaluation
+   ↓
+Reason (S27)     — Deductive & Inductive Propositional Reasoning
+   ↓
+Decide (S28)     — Multi-Criteria Choice & Trade-off Evaluation
+   ↓
+Act (S29)        — Authorized, Sandboxed External Action Execution
+   ↓
+Observe (S30)    — State Verification & Execution Outcome Observation
 ```
 
-Each capability is a self-contained module with a defined interface. Capabilities compose into higher-order cognitive flows but are not tightly coupled to one another's internals.
+Each capability is a self-contained module with a defined interface under `core/contracts/` and an implementation under `capabilities/`. Capabilities compose into higher-order cognitive flows while maintaining strict boundary decoupling.
 
 ### Conceptual System Overview
 
-```
+```text
                           NAV
                            │
                     NAV Core / Runtime
@@ -79,12 +80,11 @@ Each capability is a self-contained module with a defined interface. Capabilitie
          └───────────────┬───────────────────┘
                          │
                    Cognitive Flow
-
    Acquire → Represent → Synthesize → Compare
            → Reason → Decide → Act → Observe
 ```
 
-> **Note:** This diagram represents real architectural boundaries present in the repository. It is not aspirational — the components shown exist as implemented modules. See [`docs/architecture/`](docs/architecture/) for detailed design decisions.
+> **Note:** This diagram represents real architectural boundaries present in the repository. It is not aspirational — the components shown exist as implemented modules. See [docs/architecture/](docs/architecture/) for detailed design decisions.
 
 ---
 
@@ -102,18 +102,18 @@ NAV is built on a small set of non-negotiable design principles:
 
 ## Security
 
-NAV includes an explicit security and authority architecture, delivered through the **Sx1 Blackbox** security sequence.
+NAV includes an explicit security and authority architecture, delivered through the **Sx1 Blackbox** security sequence:
 
-Key properties:
-
-- Security boundaries are defined as first-class architectural elements, not afterthoughts.
-- Authority and trust models are documented and enforced at the contract level.
-- The Sx1 implementation is **complete and frozen**.
+- **Identity & Authority (Sx1.1):** Cryptographic actor identities, role verification, and policy assertions.
+- **Capability Boundary Hardening (Sx1.2):** Strict execution sandboxing and boundary validation.
+- **Provenance & Authentication (Sx1.3):** Tamper-evident message tracing and credential verification.
+- **Service & Execution Hardening (Sx1.4):** Rate limits, session scoping, and privilege separation.
+- **Cross-Boundary Campaign (Sx1.F):** Comprehensive adversarial security validation.
 
 For detailed security architecture, threat models, and authority specifications, see:
 
-- [`docs/sx1/`](docs/sx1/) <!-- VERIFY: confirm exact path -->
-- [`docs/architecture/decisions/`](docs/architecture/decisions/)
+- [docs/sx1.1/](docs/sx1.1/) through [docs/sx1.f/](docs/sx1.f/)
+- [docs/architecture/decisions/](docs/architecture/decisions/)
 
 > **Note:** Future security work (Sx2 and beyond) is part of the project backlog but is **not yet implemented**. Do not assume capabilities beyond Sx1 are currently enforced.
 
@@ -121,30 +121,29 @@ For detailed security architecture, threat models, and authority specifications,
 
 ## AI Architecture
 
-NAV's AI integration is handled through an **AI Gateway** that abstracts provider and model selection away from capability logic.
+NAV's AI integration is handled through an **AI Gateway** located in `ai/gateway/` that abstracts provider and model selection away from capability logic.
 
-### Key properties
+### Key Properties
 
-- **Model-agnostic.** Capabilities do not call a specific model directly. They request cognitive operations through the gateway.
-- **Provider-replaceable.** Switching between local and hosted providers is a configuration change, not a code change.
+- **Model-agnostic.** Capabilities do not call a specific model directly. They request cognitive operations through the gateway (`AIGateway`).
+- **Provider-replaceable.** Switching between local (Ollama) and hosted providers (OpenAI, Anthropic) is a configuration change, not a code change.
 - **Credential-isolated.** API keys and provider credentials are managed through environment configuration and are never embedded in capability code.
 
 ### Configuration
 
-<!-- VERIFY: Replace the block below with the actual env vars and config file paths from your repo. Do not guess. -->
+Configure provider parameters via environment variables or a local `.env` configuration:
 
 ```bash
-# Example — verify against your actual .env / config
-NAV_AI_PROVIDER=         # e.g., "openai", "ollama", etc.
-NAV_AI_MODEL=            # e.g., model identifier
-NAV_AI_API_KEY=          # required for hosted providers
-NAV_AI_BASE_URL=         # required for local/self-hosted providers
+NAV_AI_PROVIDER="openai"         # e.g., "openai", "ollama", "mock"
+NAV_AI_MODEL="gpt-4o"            # e.g., model identifier
+NAV_AI_API_KEY="sk-..."          # required for hosted providers
+NAV_AI_BASE_URL="http://..."     # required for local/self-hosted providers
 ```
 
-For the authoritative list of supported providers, configuration variables, and integration details, see:
+For integration details, see:
 
-- [`core/ai/`](core/ai/) <!-- VERIFY: confirm path -->
-- [`docs/architecture/`](docs/architecture/)
+- [ai/](ai/) — Gateway, Provider, Policy, and Routing implementations
+- [docs/architecture/](docs/architecture/) — Architectural specifications
 
 ---
 
@@ -152,8 +151,8 @@ For the authoritative list of supported providers, configuration variables, and 
 
 ### Prerequisites
 
-- Python <!-- VERIFY: e.g., 3.11+ — check pyproject.toml -->
-- <!-- VERIFY: any other system deps, e.g., uv, pip, poetry -->
+- Python >= 3.10 (Python 3.10, 3.11, or 3.12)
+- Virtual environment manager (`venv`)
 
 ### Setup
 
@@ -164,45 +163,43 @@ cd nav
 # Create and activate a virtual environment
 python -m venv .venv
 source .venv/bin/activate        # Linux / macOS
-# .venv\Scripts\activate         # Windows
+# .venv\Scripts\Activate.ps1     # Windows (PowerShell)
 
-# Install development dependencies
-pip install -e ".[dev]"          # VERIFY: check pyproject.toml for exact target
+# Install package with development and optional voice dependencies
+pip install -e ".[dev,voice]"
 ```
 
 ### Tests
 
 ```bash
-pytest                           # VERIFY: confirm test runner and any flags
+# Run the complete test suite
+pytest
+
+# Run tests with verbose output
+pytest -v
 ```
 
-The full test suite validates all frozen sprint contracts (S23–S30, Sx1). All tests should pass on the `main` branch at the v2.7 tag.
+The test suite validates all frozen sprint contracts (S1–S30, Sx1). Tests requiring live external AI credentials are automatically skipped when credentials are not configured.
 
 ### Linting and Formatting
 
 ```bash
-ruff check .                     # VERIFY: confirm linter
-ruff format .                    # VERIFY: confirm formatter
+# Check code style and imports
+ruff check .
+
+# Check code formatting
+ruff format --check .
+
+# Auto-format codebase
+ruff format .
 ```
 
 ### Type Checking
 
 ```bash
-mypy .                           # VERIFY: confirm mypy config / flags
+# Run static type analysis across all source files
+mypy .
 ```
-
----
-
-## Running NAV
-
-<!-- VERIFY: Replace with the actual entry point, CLI command, or run instructions from your repo. -->
-
-```bash
-# Example — verify against actual entry point
-python -m nav                    # or: nav run, etc.
-```
-
-For AI integration, ensure the required environment variables are set (see [AI Architecture](#ai-architecture) above). Tests that require live AI credentials are skipped automatically when credentials are absent.
 
 ---
 
@@ -211,46 +208,45 @@ For AI integration, ensure the required environment variables are set (see [AI A
 NAV has evolved through several major phases:
 
 | Phase | Focus | Status |
-|---|---|---|
-| **NAV v0** | Initial concept — Cognition, Memory, Research | Historical |
-| **NAV v2 (S23–S30)** | Explicit modular cognitive capabilities | **Complete** |
-| **Sx1 Blackbox** | Security and authority architecture | **Complete** |
+| :--- | :--- | :--- |
+| **NAV v0 (S1–S10)** | Core runtime, memory, search, voice, and early capability experiments | Historical / Superseded |
+| **NAV v1 (S11–S22)** | Identity plane, multi-device, presence, context modeling, human control | Complete / Reference |
+| **NAV v2 (S23–S30)** | Explicit modular cognitive capability sequence (Acquire through Observe) | Complete / Frozen |
+| **Sx1 Blackbox** | Security, identity, and authority boundary hardening | Complete / Frozen |
+| **S31** | Comprehensive project introspection and architectural reconnaissance | Complete / Frozen |
+| **S32** | Production typing hardening, test hygiene, documentation reconciliation | Active |
 | **Continuity layers** | Context, Memory, Identity, Environment, Device, Runtime | In progress / Future |
-
-### v0 → v2 Transition
-
-NAV v0 explored the concept of a personal AI assistant organized around three broad capabilities (Cognition, Memory, Research) with a voice-first interface direction. That framing has been superseded.
-
-NAV v2 restructured the project around an explicit cognitive capability sequence (Acquire through Observe), a formal AI Gateway, and a first-class security architecture. The v0 concepts informed the v2 direction but do not describe the current system.
 
 ---
 
 ## Sprint Status
 
-| Sprint | Capability | Status |
-|---|---|---|
-| S23 | Acquire | ✅ Complete / Frozen |
-| S24 | Represent | ✅ Complete / Frozen |
-| S25 | Synthesize | ✅ Complete / Frozen |
-| S26 | Compare | ✅ Complete / Frozen |
-| S27 | Reason | ✅ Complete / Frozen |
-| S28 | Decide | ✅ Complete / Frozen |
-| S29 | Act | ✅ Complete / Frozen |
-| S30 | Observe | ✅ Complete / Frozen |
-| Sx1 | Security (Blackbox) | ✅ Complete / Frozen |
-
-> Sprints beyond S30 are part of NAV's long-term direction but are **not yet started**. No S31+ implementation exists in the repository.
+| Sprint | Capability / Milestone | Status |
+| :--- | :--- | :--- |
+| **S23** | Acquire (External Information) | Complete / Frozen |
+| **S24** | Represent (Evidence Representation) | Complete / Frozen |
+| **S25** | Synthesize (Evidence Synthesis) | Complete / Frozen |
+| **S26** | Compare (Comparative Intelligence) | Complete / Frozen |
+| **S27** | Reason (Propositional Reasoning) | Complete / Frozen |
+| **S28** | Decide (Decision Engine) | Complete / Frozen |
+| **S29** | Act (Action Execution & Sandbox) | Complete / Frozen |
+| **S30** | Observe (Observation Engine) | Complete / Frozen |
+| **Sx1** | Security Blackbox (Sx1.1–Sx1.F) | Complete / Frozen |
+| **S31** | Project Introspection & Reconnaissance | Complete / Frozen |
+| **S32** | Engineering Hardening & Baseline Stabilization | Active Sprint |
 
 ---
 
 ## Documentation
 
 | Resource | Location |
-|---|---|
-| Sprint completion reports | [`docs/s23/`](docs/s23/) – [`docs/s30/`](docs/s30/) |
-| Security documentation | [`docs/sx1/`](docs/sx1/) <!-- VERIFY --> |
-| Architecture decisions | [`docs/architecture/decisions/`](docs/architecture/decisions/) |
-| AI Gateway details | [`core/ai/`](core/ai/) <!-- VERIFY --> |
+| :--- | :--- |
+| S23–S30 Capability Completion Reports | [docs/s23/](docs/s23/) – [docs/s30/](docs/s30/) |
+| S31 Introspection & Reconnaissance | [docs/s31/](docs/s31/) |
+| S32 Engineering Hardening Reports | [docs/s32/](docs/s32/) |
+| Security Documentation | [docs/sx1.1/](docs/sx1.1/) – [docs/sx1.f/](docs/sx1.f/) |
+| Architecture Decisions (ADRs) | [docs/architecture/decisions/](docs/architecture/decisions/) |
+| AI Gateway & Routing | [ai/](ai/) |
 
 ---
 
@@ -258,15 +254,13 @@ NAV v2 restructured the project around an explicit cognitive capability sequence
 
 NAV's architecture depends on contract stability. If you are contributing:
 
-1. **Do not modify frozen sprint contracts** (S23–S30, Sx1) without explicit justification.
-2. **Do not couple capabilities** that are currently independent.
-3. **Do not hard-code AI providers or models** into capability logic — use the AI Gateway.
-4. **Run the full test suite** before submitting changes.
+- Do not modify frozen sprint contracts (S23–S30, Sx1) without explicit architectural justification and approval.
+- Do not couple capabilities that are currently independent.
+- Do not hard-code AI providers or models into capability logic — use the AI Gateway.
+- Run the full verification suite (`ruff check .`, `mypy .`, `pytest`) before submitting changes.
 
 ---
 
 ## License
 
-Aryntra NAV is licensed under the Apache License 2.0.
-
-See [LICENSE](LICENSE) for the license notice and terms.
+Aryntra NAV is licensed under the Apache License 2.0. See [LICENSE](LICENSE) for the full license text and notice.
