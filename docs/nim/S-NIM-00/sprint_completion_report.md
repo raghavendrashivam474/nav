@@ -18,7 +18,7 @@ Sprint **S-NIM-00** was commissioned to evaluate NAV v2.9 (`37d598c`) across its
 
 All non-negotiable operating rules were strictly enforced throughout the sprint:
 1. **No Blind Refactoring:** Every module, capability contract, and data store was mapped and verified against actual repository paths before proposing any architectural extension.
-2. **No Premature Implementation:** Zero production Python files were altered, refactored, or weakened. All existing cognitive capabilities (`S1`–`S30`) and security boundaries (`S20`/`Sx1`) remain 100% untouched.
+2. **No Premature Implementation:** Zero production Python files were altered, refactored, or weakened. All existing cognitive capabilities (`S1`–`S30`) and security boundaries (`S20`/`Sx1`) remain untouched.
 3. **Evidence Before Decisions:** Every architectural gap and proposed ADR cites exact file paths, line numbers, behavioral findings, and trade-offs.
 4. **Preserve Sx1 Security Boundaries:** Fail-closed authorization (`AuthorizationOutcome.DENY` default), immutable identity metadata (`MappingProxyType`), and strict separation between untrusted content and execution authority are preserved and extended to the network boundary.
 
@@ -50,7 +50,7 @@ All non-negotiable operating rules were strictly enforced throughout the sprint:
   - **Direct Orchestrator Reuse (`S26`–`S30`):** `ComparisonCapability` (`S26`), `ReasoningCapability` (`S27`), `DecisionCapability` (`S28`), `ActionCapability` (`S29`), and `ObservationCapability` (`S30`) all implement `Capability` and route cleanly through `Orchestrator.route_request()`.
   - **Service-Layer Foundations (`S23`–`S25`):**
     - `ExternalInformationCapability` (`S23`) uses a typed method `retrieve(ExternalInformationRequest)` rather than `Capability.invoke(Request)`—requiring a thin 20-line `Capability` wrapper if routed via `Orchestrator`.
-    - `EvidenceService` (`S24`) and `EvidenceSynthesizer` (`S25`) are pure, deterministic domain services with zero LLM involvement, guaranteeing zero hallucination in evidence linking and synthesis.
+    - `EvidenceService` (`S24`) and `EvidenceSynthesizer` (`S25`) are pure, deterministic domain services with zero LLM involvement, ensuring zero hallucination in evidence linking and synthesis.
   - **Bounded Action Execution (`S29`):** `ActionEngine` is strictly restricted to safe internal sinks (`ECHO`, `LOG`) with mandatory `PolicyGate` and `ApprovalGate` enforcement.
   - **Cognitive Loop Status:** The autonomous `S28 -> S29 -> S30 -> S27` loop is specified as a contract proposal in `docs/s32/cognitive-integration-contract-proposal.md` and is not yet wired as an autonomous runtime loop.
 
@@ -64,11 +64,11 @@ All non-negotiable operating rules were strictly enforced throughout the sprint:
 - **Key Findings:**
   - `capabilities/research/` (`pipeline.py`, `discovery.py`, `retrieval.py`, `extractor.py`, `synthesizer.py`, `context_store.py`, `investigation_store.py`) is a complete, production-ready multi-stage research engine.
   - Includes multi-provider discovery (`BraveSearchProvider` + `DuckDuckGoHtmlProvider` fallback), bounded `ThreadPoolExecutor` retrieval (HTML + PDF via `pypdf`), `<untrusted_source_data>` XML prompt-injection sandboxing, `ProgressReporter` stage callbacks (`STARTED`, `DISCOVERY`, `RETRIEVAL`, `EXTRACTION`, `SYNTHESIS`, `COMPLETED`), and SQLite persistence (`data/nav_investigations.db`).
-  - **Verdict:** 100% reusable in S-NIM-01; no new research engine should be built.
+  - **Verdict:** Fully reusable in S-NIM-01; no new research engine should be built.
 
 ### Workstream E: Memory, Continuity & Context (`05-memory-continuity-assessment.md`)
 - **Key Findings:**
-  - **Critical Runtime Disconnect:** Both `DefaultContextManager` (`core/context/default_manager.py`, S12) and `MemoryContextIntegrator` (`core/context/integration.py`, S14) are fully implemented and pass 100% of their unit tests, **but neither is wired into `CognitionCapability` or `InteractionLayer`**.
+  - **Critical Runtime Disconnect:** Both `DefaultContextManager` (`core/context/default_manager.py`, S12) and `MemoryContextIntegrator` (`core/context/integration.py`, S14) are fully implemented and pass all their unit tests, **but neither is wired into `CognitionCapability` or `InteractionLayer`**.
   - **Naive Memory Lookup in Cognition:** `CognitionCapability` currently runs `MemoryQuery(query_text=prompt[:50], limit=5)` instead of using `MemoryContextIntegrator.build_snapshot()`.
   - **Volatile Context Store:** `ContextStore` (`core/context/store.py`) stores `PersonalContext` (`Project`, `Goal`, `Commitment`, `CurrentFocus`) in volatile Python dicts that vanish on process exit.
   - **Blueprint Solution (ADR-0023):** Wire `ContextManager` + `MemoryContextIntegrator` directly into the runtime interaction pipeline and back `ContextStore` with SQLite persistence (`data/nav_context.db`).
@@ -141,13 +141,18 @@ ef1b3a6 docs(s-nim-00): assess Sx1 security posture and manifestation trust boun
 5200e54 docs(s-nim-00): document capability reuse matrix
 af116a0 docs(s-nim-00): add current architecture assessment
 10785af docs(s-nim-00): initialize sprint branch and baseline verification report
-5. Sign-Off & Merge Instructions
-Sprint S-NIM-00 has met 100% of its deliverables and quality gates without modifying or destabilizing any baseline code.
+```
 
-To accept and close the sprint on main:
+---
 
-PowerShell
+## 5. Sign-Off & Merge Instructions
 
+Sprint S-NIM-00 has met all of its deliverables and quality gates without modifying or destabilizing any baseline code.
+
+To accept and close the sprint on `main`:
+
+```powershell
 git checkout main
 git merge --no-ff sprint/s-nim-00-manifestation-assessment -m "Merge sprint S-NIM-00: Initial Manifestation Architecture & Feasibility Assessment"
 git tag -a nim-00 -m "S-NIM-00: Initial Manifestation Architecture & Feasibility Assessment"
+```
