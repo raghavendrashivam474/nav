@@ -324,6 +324,7 @@ class TestLiveWikipediaProvider:
         # Provenance Validation
         item = result.items[0]
         assert "Wikipedia: " in item.source.source_name
+        assert item.source.source_url is not None
         assert "wikipedia" in item.source.source_url.lower()
         assert item.source.retrieved_at is not None
         assert item.source.query_echo == "Artificial Intelligence"
@@ -361,7 +362,9 @@ class TestOrchestratorCapabilityDispatch:
             cap = self._capabilities.get(capability_name)
             if not cap:
                 raise ValueError("Capability not registered")
-            return cap.execute(action_data)
+            result = cap.execute(action_data)
+            assert isinstance(result, dict)
+            return result
 
     def test_end_to_end_orchestration_dispatch_with_static_provider(self) -> None:
         # 1. Initialize Registry and Capability

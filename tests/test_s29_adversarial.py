@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S29: Action Adversarial Tests.
 
 Attacks the action boundary to verify fail-closed behavior,
@@ -247,6 +247,7 @@ class TestUnsupportedAction:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "Unsupported" in resp.error
 
     def test_capability_rejects_subprocess(self) -> None:

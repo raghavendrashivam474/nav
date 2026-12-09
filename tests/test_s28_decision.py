@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S28: Decision Tests.
 
 Covers contracts, deterministic evaluation, constraint filtering,
@@ -524,6 +524,7 @@ class TestDecisionCapability:
         )
         resp = self.capability.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "question" in resp.error
 
     def test_invoke_missing_objective_fails(self) -> None:
@@ -538,6 +539,7 @@ class TestDecisionCapability:
         )
         resp = self.capability.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "objective" in resp.error
 
     def test_invoke_unknown_action_fails(self) -> None:
@@ -547,5 +549,6 @@ class TestDecisionCapability:
         )
         resp = self.capability.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "Unknown decision action" in resp.error
 

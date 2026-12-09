@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S29: Action Tests.
 
 Covers contracts, engine, service, and capability layers.
@@ -342,6 +342,7 @@ class TestActionCapability:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "action_type" in resp.error
 
     def test_unsupported_action_type(self) -> None:
@@ -356,6 +357,7 @@ class TestActionCapability:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "Unsupported" in resp.error
 
     def test_missing_target(self) -> None:
@@ -366,6 +368,7 @@ class TestActionCapability:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "target" in resp.error
 
     def test_unknown_capability_action(self) -> None:
@@ -403,6 +406,7 @@ class TestActionCapability:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "dict" in resp.error
 
     def test_decision_source_without_id(self) -> None:
@@ -418,6 +422,7 @@ class TestActionCapability:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "decision_id" in resp.error
 
     def test_capability_properties(self) -> None:

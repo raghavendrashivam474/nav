@@ -358,6 +358,7 @@ class TestObservationCapability:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "subject" in resp.error.lower()
 
     def test_missing_source(self) -> None:
@@ -385,6 +386,7 @@ class TestObservationCapability:
         )
         resp = cap.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "unsupported" in resp.error.lower()
 
     def test_unknown_action(self) -> None:

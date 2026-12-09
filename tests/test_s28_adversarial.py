@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S28: Adversarial Decision Tests.
 
 Tests system robustness against prompt injection, hallucinated alternatives,
@@ -252,6 +252,7 @@ class TestAdversarialCapabilityBoundary:
             )
             resp = self.capability.invoke(req)
             assert resp.success is False
+            assert resp.error is not None
             assert "Unknown decision action" in resp.error
 
     def test_rejects_malformed_nested_structures(self) -> None:
@@ -267,6 +268,7 @@ class TestAdversarialCapabilityBoundary:
         )
         resp = self.capability.invoke(req)
         assert resp.success is False
+        assert resp.error is not None
         assert "Each alternative must be a dict or DecisionAlternative" in resp.error
 
 

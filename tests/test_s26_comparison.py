@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S26: Comparison Tests Suite.
 
 Covers:
@@ -385,6 +385,7 @@ class TestOrchestratorIntegration:
 
         res = orchestrator.route_request("comparison", req)
         assert res.success is False
+        assert res.error is not None
         assert "Authorization denied" in res.error
 
 

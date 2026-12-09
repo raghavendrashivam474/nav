@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S26: Adversarial and Edge-Case Tests.
 
 Covers edge and adversarial conditions specified in S26 §21:
@@ -184,6 +184,7 @@ class TestComparisonAdversarialResilience:
         )
         res = orchestrator.route_request("comparison", req)
         assert res.success is False
+        assert res.error is not None
         assert "requires a 'findings' list with at least 2 items" in res.error
 
     def test_inconclusive_findings_comparison(self) -> None:

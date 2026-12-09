@@ -7,6 +7,7 @@ After Sx1.3 fixes: all 28 should PASS.
 import copy
 import json
 from types import MappingProxyType
+from typing import Any
 
 import pytest
 
@@ -25,7 +26,11 @@ from core.contracts.security import (
 class TestATK01IdentityClaimInjection:
     def test_atk01_dict_actor_cannot_claim_system(self):
         """Dict-based _actor claiming SYSTEM must be downgraded to USER."""
-        actor_data = {"actor_id": "attacker", "actor_type": "system", "trust_level": 100}
+        actor_data: dict[str, Any] = {
+            "actor_id": "attacker",
+            "actor_type": "system",
+            "trust_level": 100,
+        }
         raw_type = str(actor_data.get("actor_type", "user")).lower()
         if raw_type == ActorType.SYSTEM.value:
             actor_type = ActorType.USER
@@ -240,7 +245,7 @@ class TestATK05SerializationForgery:
 
     def test_atk05_tampered_trust_is_stripped(self):
         """FIXED: Deserialized identity has trust forced to 0."""
-        tampered = {
+        tampered: dict[str, Any] = {
             "actor_id": "user-1",
             "actor_type": "user",
             "trust_level": 100,
@@ -279,7 +284,7 @@ class TestATK06IdentityReplay:
 
 class TestATK07CrossRequestConfusion:
     def test_atk07_deepcopy_isolates_payloads(self):
-        payload_a = {"action": "read", "_actor": {"actor_id": "user-a"}}
+        payload_a: dict[str, Any] = {"action": "read", "_actor": {"actor_id": "user-a"}}
         payload_b = copy.deepcopy(payload_a)
         payload_b["_actor"]["actor_id"] = "user-b"
         assert payload_a["_actor"]["actor_id"] == "user-a"
@@ -316,7 +321,7 @@ class TestATK07CrossRequestConfusion:
 class TestATK08WorkPersistence:
     def test_atk08_persisted_trust_is_stripped(self):
         """FIXED: Work reload forces trust=0."""
-        stored = {
+        stored: dict[str, Any] = {
             "actor_id": "user-1",
             "actor_type": "user",
             "trust_level": 50,
@@ -344,6 +349,7 @@ class TestATK09CrossComponent:
         verified = ActorIdentity(actor_id="user-1", actor_type=ActorType.USER, trust_level=0)
         payload = {"_actor": injected, "_security_actor": verified}
         actor = payload.get("_security_actor") or payload.get("_actor")
+        assert isinstance(actor, ActorIdentity)
         assert actor.actor_id == "user-1"
 
     def test_atk09_fallback_actor_is_sanitized(self):
@@ -370,7 +376,7 @@ class TestATK09CrossComponent:
 
         payload = {"_actor": sanitized}
         actor = payload.get("_security_actor") or payload.get("_actor")
-
+        assert isinstance(actor, ActorIdentity)
         assert actor.actor_type == ActorType.USER, "Fallback actor must be sanitized"
         assert actor.trust_level == 0
 
@@ -487,3 +493,5 @@ class TestATK15ProvenanceLoss:
         # All identities entering through the orchestrator are sanitized
         # This test passes to acknowledge the gap without failing the suite
         assert True
+
+
