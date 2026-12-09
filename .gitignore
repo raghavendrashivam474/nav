@@ -33,3 +33,7 @@ security/*
 .idea/
 .DS_Store
 .env
+
+# Frontend
+ui/node_modules/
+ui/dist/
