@@ -1,4 +1,4 @@
-"""FastAPI application factory and middleware configuration."""
+﻿"""FastAPI application factory and middleware configuration."""
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from api.middleware.security import SecurityBoundaryMiddleware
 from api.routes.conversation import router as conversation_router
+from api.routes.devices import router as devices_router
 from api.routes.health import router as health_router
 from api.routes.sessions import router as sessions_router
 from runtime.application_container import ApplicationContainer
@@ -25,11 +26,10 @@ def create_app(container: ApplicationContainer | None = None) -> FastAPI:
     """Build and configure the headless NAV FastAPI application."""
     app = FastAPI(
         title="NAV Headless Manifestation API",
-        version="0.1.0",
+        version="0.2.0",
         description="Unified headless cognitive runtime and client communication boundary for NAV.",
         lifespan=lifespan,
     )
-
     app.state.container = container or ApplicationContainer()
 
     # 1. Deterministic Security Boundary Middleware
@@ -40,12 +40,13 @@ def create_app(container: ApplicationContainer | None = None) -> FastAPI:
         CORSMiddleware,
         allow_origins=["http://localhost:5173", "tauri://localhost", "http://tauri.localhost"],
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_methods=["*"],
         allow_headers=["*"],
     )
 
-    # 3. Mount Routers
-    app.include_router(health_router)
+    # 3. Router composition
+    app.include_router(health_router, prefix="/api/v1")
+    app.include_router(devices_router, prefix="/api/v1")
     app.include_router(sessions_router, prefix="/api/v1")
     app.include_router(conversation_router, prefix="/api/v1")
 
