@@ -1,4 +1,5 @@
-﻿"""Runtime application container wiring NAV core services and capabilities."""
+"""Runtime application container wiring NAV core services and capabilities."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -83,7 +84,7 @@ class ApplicationContainer:
         """Produce safe health and readiness metadata."""
         return {
             "status": "healthy",
-            "version": "0.2.0",
+            "version": "0.1.0",
             "capabilities": self.registry.list_capabilities(),
             "security_service": "active",
             "active_sessions": len(self.session_manager.list_sessions()),

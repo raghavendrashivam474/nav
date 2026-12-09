@@ -1,4 +1,5 @@
-﻿"""FastAPI application factory and middleware configuration."""
+"""FastAPI application factory and middleware configuration."""
+
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
@@ -26,7 +27,7 @@ def create_app(container: ApplicationContainer | None = None) -> FastAPI:
     """Build and configure the headless NAV FastAPI application."""
     app = FastAPI(
         title="NAV Headless Manifestation API",
-        version="0.2.0",
+        version="0.1.0",
         description="Unified headless cognitive runtime and client communication boundary for NAV.",
         lifespan=lifespan,
     )
@@ -45,6 +46,7 @@ def create_app(container: ApplicationContainer | None = None) -> FastAPI:
     )
 
     # 3. Router composition
+    app.include_router(health_router)
     app.include_router(health_router, prefix="/api/v1")
     app.include_router(devices_router, prefix="/api/v1")
     app.include_router(sessions_router, prefix="/api/v1")
