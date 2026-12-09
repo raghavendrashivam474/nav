@@ -47,3 +47,7 @@ All ADRs created in this sprint follow the repository standard under `docs/archi
 - Current State Architecture: [`diagrams/current-state.mmd`](diagrams/current-state.mmd)
 - Target Manifestation Architecture: [`diagrams/target-architecture.mmd`](diagrams/target-architecture.mmd)
 - End-to-End Streaming & Voice Flow: [`diagrams/integration-flow.mmd`](diagrams/integration-flow.mmd)
+
+## Sprint Completion Report
+
+- [Sprint Completion Report](sprint_completion_report.md)
