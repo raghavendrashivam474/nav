@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from capabilities.action.engine import ActionEngine, AuthorizerFn
 from core.contracts.action import ActionRequest, ActionResult
-from core.contracts.security import ActorIdentity, SYSTEM_ACTOR
+from core.contracts.security import SYSTEM_ACTOR, ActorIdentity
 
 
 class ActionService:
@@ -48,3 +48,4 @@ class ActionService:
             request=request,
             actor=actor or SYSTEM_ACTOR,
         )
+

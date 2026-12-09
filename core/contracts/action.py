@@ -21,7 +21,7 @@ Key Principles:
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime
 from enum import Enum
 from types import MappingProxyType
 from typing import Any
@@ -85,6 +85,13 @@ class ActionOutcome(str, Enum):
 
 
 # Deterministic state machine. Maps each state to its valid successors.
+_STATE_OUTCOME_MAP: dict[ActionState, ActionOutcome] = {
+    ActionState.SUCCEEDED: ActionOutcome.SUCCESS,
+    ActionState.FAILED: ActionOutcome.FAILURE,
+    ActionState.REJECTED: ActionOutcome.REJECTION,
+    ActionState.UNKNOWN: ActionOutcome.UNKNOWN,
+}
+
 VALID_TRANSITIONS: dict[ActionState, frozenset[ActionState]] = {
     ActionState.REQUESTED: frozenset({
         ActionState.VALIDATED,
@@ -193,12 +200,6 @@ class ActionResult:
         if not self.message or not self.message.strip():
             raise ValueError("ActionResult.message must not be empty.")
         # Enforce state-outcome consistency
-        _STATE_OUTCOME_MAP = {
-            ActionState.SUCCEEDED: ActionOutcome.SUCCESS,
-            ActionState.FAILED: ActionOutcome.FAILURE,
-            ActionState.REJECTED: ActionOutcome.REJECTION,
-            ActionState.UNKNOWN: ActionOutcome.UNKNOWN,
-        }
         expected = _STATE_OUTCOME_MAP.get(self.state)
         if expected is not None and self.outcome != expected:
             raise ValueError(
@@ -210,3 +211,4 @@ class ActionResult:
             object.__setattr__(
                 self, "metadata", MappingProxyType(dict(self.metadata))
             )
+

@@ -29,7 +29,6 @@ from core.contracts.security import (
     AuthorizationRequest,
 )
 
-
 # ======================================================================
 # Helpers
 # ======================================================================
@@ -270,10 +269,8 @@ class TestActionEngine:
         assert engine.validate(req) is None
 
     def test_validate_returns_error_for_empty_target(self) -> None:
-        engine = ActionEngine()
-        # Bypass __post_init__ by constructing directly is not possible
-        # with frozen dataclass, so we test via process path instead.
-        # The contract already rejects empty target, so this is covered.
+        with pytest.raises(ValueError, match="ActionRequest.target must not be empty"):
+            ActionRequest(action_type=ActionType.ECHO, target="")
 
 
 # ======================================================================
@@ -428,3 +425,4 @@ class TestActionCapability:
         assert cap.name == "action"
         assert cap.version == "1.0.0"
         assert "authorized" in cap.description.lower()
+

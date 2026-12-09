@@ -16,8 +16,9 @@ Key principles:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
-from typing import Any, Callable
+from typing import Any
 from uuid import uuid4
 
 from core.contracts.action import (
@@ -26,7 +27,6 @@ from core.contracts.action import (
     ActionResult,
     ActionState,
     ActionType,
-    is_valid_transition,
 )
 from core.contracts.security import (
     SYSTEM_ACTOR,
@@ -251,3 +251,4 @@ class ActionEngine:
             message=reason,
             target=request.target,
         )
+

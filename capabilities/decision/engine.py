@@ -218,7 +218,8 @@ class DecisionEngine:
                 temperature=0.1,
             )
             response = self._gateway.generate(req)
-            if response is None or not getattr(response, "content", None) or not response.content.strip():
+            content = getattr(response, "content", None)
+            if response is None or not content or not content.strip():
                 return self._fallback_undecided(
                     decision_id,
                     decision_input,
@@ -339,4 +340,5 @@ class DecisionEngine:
 
         result: dict[str, Any] = {str(k): v for k, v in parsed.items()}
         return result
+
 
