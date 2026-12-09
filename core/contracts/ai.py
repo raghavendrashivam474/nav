@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -29,3 +30,9 @@ class AIGateway(ABC):
     @abstractmethod
     def generate(self, request: AIRequest) -> AIResponse:
         pass
+
+    async def generate_stream(self, request: AIRequest) -> AsyncIterator[str]:
+        """Stream tokens asynchronously. Defaults to wrapping generate()."""
+        response = self.generate(request)
+        if response.content:
+            yield response.content

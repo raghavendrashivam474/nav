@@ -3,8 +3,10 @@
 This enables running open local models (e.g., mistral, llama3) with zero
 API keys or costs. Maps NAV contracts to Ollama's native chat API.
 """
-
 from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator
 
 import httpx
 
@@ -42,11 +44,9 @@ class OllamaProvider:
                 "temperature": request.temperature,
             },
         }
-
         logger.info(
             "Ollama local request initiated (model=%s, url=%s)", self._model, self._base_url
         )
-
         try:
             with httpx.Client(timeout=self._timeout) as client:
                 response = client.post(self._base_url, json=payload)
@@ -62,11 +62,52 @@ class OllamaProvider:
 
         return self._parse_response(response.json())
 
+    async def complete_stream(self, request: AIRequest) -> AsyncIterator[str]:
+        """Stream tokens asynchronously from Ollama via NDJSON lines."""
+        payload = {
+            "model": self._model,
+            "messages": [{"role": m.role, "content": m.content} for m in request.messages],
+            "stream": True,
+            "options": {
+                "temperature": request.temperature,
+            },
+        }
+        logger.info(
+            "Ollama streaming request initiated (model=%s, url=%s)", self._model, self._base_url
+        )
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                async with client.stream("POST", self._base_url, json=payload) as response:
+                    if response.status_code >= 400:
+                        body = await response.aread()
+                        err_msg = body.decode(errors="replace")
+                        raise ProviderError(
+                            f"Ollama API error (HTTP {response.status_code}): {err_msg}"
+                        )
+                    async for line in response.aiter_lines():
+                        line_str = line.strip()
+                        if not line_str:
+                            continue
+                        try:
+                            chunk = json.loads(line_str)
+                            token = chunk.get("message", {}).get("content", "")
+                            if token:
+                                yield token
+                            if chunk.get("done", False):
+                                break
+                        except json.JSONDecodeError:
+                            continue
+        except httpx.TimeoutException as exc:
+            logger.error("Ollama streaming request timed out: %s", exc)
+            raise ProviderError(f"Ollama streaming request timed out: {exc}") from exc
+        except httpx.HTTPError as exc:
+            logger.error("Ollama streaming network error: %s", exc)
+            raise ProviderError(f"Ollama streaming network error: {exc}") from exc
+
     def _parse_response(self, data: dict) -> AIResponse:
         try:
             content = data["message"]["content"] or ""
             model_used = data.get("model", self._model)
-            # Map Ollama performance stats to usage keys
             usage = {
                 "prompt_tokens": data.get("prompt_eval_count", 0),
                 "completion_tokens": data.get("eval_count", 0),

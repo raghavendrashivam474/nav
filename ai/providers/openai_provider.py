@@ -4,8 +4,11 @@ This is an S3 implementation choice, not a NAV architectural commitment.
 The provider translates between NAV AI contracts and the OpenAI HTTP API,
 keeping all vendor-specific logic isolated here.
 """
-
 from __future__ import annotations
+
+import json
+from collections.abc import AsyncIterator
+from typing import Any
 
 import httpx
 
@@ -35,27 +38,18 @@ class OpenAIProvider:
         self._model = model
         self._timeout = timeout
 
-    # ------------------------------------------------------------------
-    # Public interface
-    # ------------------------------------------------------------------
-
     def complete(self, request: AIRequest) -> AIResponse:
         """Send an AIRequest to OpenAI and return a normalised AIResponse."""
-        payload = self._build_payload(request)
+        payload = self._build_payload(request, stream=False)
         headers = {
             "Authorization": f"Bearer {self._api_key}",
             "Content-Type": "application/json",
         }
 
         logger.info("OpenAI request initiated (model=%s)", self._model)
-
         try:
             with httpx.Client(timeout=self._timeout) as client:
-                response = client.post(
-                    _OPENAI_API_URL,
-                    json=payload,
-                    headers=headers,
-                )
+                response = client.post(_OPENAI_API_URL, json=payload, headers=headers)
         except httpx.TimeoutException as exc:
             logger.error("OpenAI request timed out: %s", exc)
             raise ProviderError(f"OpenAI request timed out: {exc}") from exc
@@ -64,27 +58,60 @@ class OpenAIProvider:
             raise ProviderError(f"OpenAI network error: {exc}") from exc
 
         if response.status_code == 401:
-            raise ConfigurationError(
-                "OpenAI rejected the API key (HTTP 401). Check NAV_OPENAI_API_KEY."
-            )
-        if response.status_code == 429:
-            raise ProviderError("OpenAI rate limit exceeded (HTTP 429).")
-        if response.status_code >= 500:
-            raise ProviderError(f"OpenAI server error (HTTP {response.status_code}).")
+            raise ProviderError("OpenAI authentication failed: invalid API key")
         if response.status_code >= 400:
             raise ProviderError(f"OpenAI API error (HTTP {response.status_code}): {response.text}")
 
         return self._parse_response(response.json())
 
-    # ------------------------------------------------------------------
-    # Translation helpers (vendor-specific logic stays here)
-    # ------------------------------------------------------------------
+    async def complete_stream(self, request: AIRequest) -> AsyncIterator[str]:
+        """Stream tokens asynchronously from OpenAI via SSE."""
+        payload = self._build_payload(request, stream=True)
+        headers = {
+            "Authorization": f"Bearer {self._api_key}",
+            "Content-Type": "application/json",
+        }
 
-    def _build_payload(self, request: AIRequest) -> dict:
-        payload: dict = {
+        logger.info("OpenAI streaming request initiated (model=%s)", self._model)
+        try:
+            async with httpx.AsyncClient(timeout=self._timeout) as client:
+                async with client.stream(
+                    "POST", _OPENAI_API_URL, json=payload, headers=headers
+                ) as response:
+                    if response.status_code >= 400:
+                        body = await response.aread()
+                        err_msg = body.decode(errors="replace")
+                        raise ProviderError(
+                            f"OpenAI API error (HTTP {response.status_code}): {err_msg}"
+                        )
+                    async for line in response.aiter_lines():
+                        line_str = line.strip()
+                        if not line_str or not line_str.startswith("data: "):
+                            continue
+                        data_str = line_str[6:].strip()
+                        if data_str == "[DONE]":
+                            break
+                        try:
+                            chunk = json.loads(data_str)
+                            delta = chunk.get("choices", [{}])[0].get("delta", {})
+                            content = delta.get("content", "")
+                            if content:
+                                yield content
+                        except json.JSONDecodeError:
+                            continue
+        except httpx.TimeoutException as exc:
+            logger.error("OpenAI streaming request timed out: %s", exc)
+            raise ProviderError(f"OpenAI streaming request timed out: {exc}") from exc
+        except httpx.HTTPError as exc:
+            logger.error("OpenAI streaming network error: %s", exc)
+            raise ProviderError(f"OpenAI streaming network error: {exc}") from exc
+
+    def _build_payload(self, request: AIRequest, stream: bool = False) -> dict[str, Any]:
+        payload: dict[str, Any] = {
             "model": self._model,
             "messages": [{"role": m.role, "content": m.content} for m in request.messages],
             "temperature": request.temperature,
+            "stream": stream,
         }
         if request.max_tokens is not None:
             payload["max_tokens"] = request.max_tokens

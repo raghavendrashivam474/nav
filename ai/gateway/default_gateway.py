@@ -10,10 +10,10 @@ The gateway:
   4. Executes the request with automatic fallback.
   5. Never violates hard constraints (e.g., local_only privacy).
 """
-
 from __future__ import annotations
 
 import os
+from collections.abc import AsyncIterator
 
 from ai.errors import ConfigurationError, ProviderError, RoutingError
 from ai.providers.ollama_provider import OllamaProvider
@@ -43,10 +43,8 @@ class DefaultAIGateway(AIGateway):
     def __init__(self) -> None:
         self._providers: dict[str, OllamaProvider | OpenAIProvider] = {}
         self._metadata: dict[str, ProviderMetadata] = {}
-
         self._init_providers()
         self._router = ModelRouter(self._metadata)
-
         logger.info(
             "DefaultAIGateway initialized with %d provider(s): %s",
             len(self._providers),
@@ -101,7 +99,6 @@ class DefaultAIGateway(AIGateway):
     def generate(self, request: AIRequest) -> AIResponse:
         """Route request through the best compatible provider."""
         context = self._build_routing_context(request)
-
         try:
             decision = self._router.route(context)
         except RoutingError:
@@ -114,6 +111,39 @@ class DefaultAIGateway(AIGateway):
 
         # Execute with fallback chain
         return self._execute_with_fallback(request, decision, context)
+
+    async def generate_stream(self, request: AIRequest) -> AsyncIterator[str]:
+        """Route streaming request through compatible providers with streaming fallback."""
+        context = self._build_routing_context(request)
+        try:
+            decision = self._router.route(context)
+        except RoutingError:
+            decision = self._legacy_fallback()
+            logger.warning(
+                "Router found no candidates for stream; fallback -> %s",
+                decision.provider_name,
+            )
+
+        chain = [decision.provider_name, *decision.fallback_chain]
+        for provider_name in chain:
+            if provider_name not in self._providers:
+                continue
+            if not self._provider_satisfies_constraints(provider_name, context):
+                continue
+            provider = self._providers[provider_name]
+            if hasattr(provider, "complete_stream"):
+                try:
+                    async for token in provider.complete_stream(request):
+                        yield token
+                    return
+                except ProviderError as exc:
+                    logger.warning("Streaming provider %s failed: %s", provider_name, exc)
+                    continue
+
+        # Non-streaming fallback
+        fallback_resp = self.generate(request)
+        if fallback_resp.content:
+            yield fallback_resp.content
 
     # ------------------------------------------------------------------
     # Execution + fallback
@@ -178,12 +208,14 @@ class DefaultAIGateway(AIGateway):
         meta = self._metadata.get(provider_name)
         if meta is None:
             return False
+
         if context.privacy == "local_only" and meta.locality != Locality.LOCAL:
             return False
         if "local_only" in context.constraints and meta.locality != Locality.LOCAL:
             return False
         if "no_paid" in context.constraints and meta.cost_class == CostClass.PAID:
             return False
+
         return True
 
     def _legacy_fallback(self) -> RoutingDecision:
