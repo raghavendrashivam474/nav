@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S27: Reasoning Engine.
 
 Provides deterministic and model-assisted structured reasoning over
@@ -100,9 +100,7 @@ class ReasoningEngine:
         supported = [f for f in findings if f.status == FindingState.SUPPORTED]
         contested = [f for f in findings if f.status == FindingState.CONTESTED]
         inconclusive = [f for f in findings if f.status == FindingState.INCONCLUSIVE]
-        insufficient = [
-            f for f in findings if f.status == FindingState.INSUFFICIENT_EVIDENCE
-        ]
+        insufficient = [f for f in findings if f.status == FindingState.INSUFFICIENT_EVIDENCE]
 
         # Step 1: Classify findings by support state.
         steps.append(
@@ -156,9 +154,7 @@ class ReasoningEngine:
                         "contradictions are propagated rather than resolved."
                     ),
                     premise_ids=tuple(f"finding:{f.finding_id}" for f in contested),
-                    intermediate_conclusion=(
-                        "Contested findings introduce structural conflict."
-                    ),
+                    intermediate_conclusion=("Contested findings introduce structural conflict."),
                     confidence_assessment="tentative",
                 )
             )
@@ -195,9 +191,7 @@ class ReasoningEngine:
             ReasoningStep(
                 step_number=len(steps) + 1,
                 inference_type=InferenceType.DEDUCTIVE,
-                description=(
-                    f"Reasoning state derived deterministically as {state.value}."
-                ),
+                description=(f"Reasoning state derived deterministically as {state.value}."),
                 premise_ids=tuple(inp.input_id for inp in inputs),
                 intermediate_conclusion=final_conclusion,
                 confidence_assessment="strong" if state == ReasoningState.SOUND else "moderate",
@@ -279,9 +273,7 @@ class ReasoningEngine:
                     f"{len(comparison.dimensions)} dimension(s)."
                 ),
                 premise_ids=(f"comparison:{comparison.comparison_id}",),
-                intermediate_conclusion=(
-                    f"Comparison state: {comparison.state.value}."
-                ),
+                intermediate_conclusion=(f"Comparison state: {comparison.state.value}."),
                 confidence_assessment="strong",
             )
         )
@@ -315,9 +307,7 @@ class ReasoningEngine:
                         f"largest number of dimensions ({favored_counts[dominant_subject]})."
                     ),
                     premise_ids=(f"subject:{dominant_subject}",),
-                    intermediate_conclusion=(
-                        f"Subject '{dominant_subject}' emerges as dominant."
-                    ),
+                    intermediate_conclusion=(f"Subject '{dominant_subject}' emerges as dominant."),
                     confidence_assessment="moderate",
                 )
             )
@@ -326,13 +316,9 @@ class ReasoningEngine:
                 ReasoningStep(
                     step_number=len(steps) + 1,
                     inference_type=InferenceType.COMPARATIVE,
-                    description=(
-                        "No single subject is favored across a plurality of dimensions."
-                    ),
+                    description=("No single subject is favored across a plurality of dimensions."),
                     premise_ids=tuple(inp.input_id for inp in inputs),
-                    intermediate_conclusion=(
-                        "Comparative dominance is inconclusive."
-                    ),
+                    intermediate_conclusion=("Comparative dominance is inconclusive."),
                     confidence_assessment="tentative",
                 )
             )
@@ -377,22 +363,16 @@ class ReasoningEngine:
             )
         elif comparison.state == ComparisonState.INCOMPARABLE:
             state = ReasoningState.UNSUPPORTED
-            final_conclusion = (
-                "Subjects share no valid basis for reasoned comparison."
-            )
+            final_conclusion = "Subjects share no valid basis for reasoned comparison."
         else:
             state = ReasoningState.INCONCLUSIVE
-            final_conclusion = (
-                "The comparison does not yield a clear reasoning conclusion."
-            )
+            final_conclusion = "The comparison does not yield a clear reasoning conclusion."
 
         steps.append(
             ReasoningStep(
                 step_number=len(steps) + 1,
                 inference_type=InferenceType.DEDUCTIVE,
-                description=(
-                    f"Reasoning state derived deterministically as {state.value}."
-                ),
+                description=(f"Reasoning state derived deterministically as {state.value}."),
                 premise_ids=tuple(inp.input_id for inp in inputs),
                 intermediate_conclusion=final_conclusion,
                 confidence_assessment="moderate",
@@ -450,8 +430,7 @@ class ReasoningEngine:
 
         input_ids = {inp.input_id for inp in inputs}
         input_descriptions = "\n".join(
-            f"- Input ID: {inp.input_id} | Type: {inp.input_type.value} | "
-            f"Content: {inp.content}"
+            f"- Input ID: {inp.input_id} | Type: {inp.input_type.value} | Content: {inp.content}"
             for inp in inputs
         )
 
@@ -558,13 +537,9 @@ class ReasoningEngine:
             desc = str(raw.get("description", "")).strip()
             if not desc:
                 continue
-            premise_ids = self._sanitize_id_list(
-                raw.get("premise_ids", []), valid_input_ids
-            )
+            premise_ids = self._sanitize_id_list(raw.get("premise_ids", []), valid_input_ids)
             interm = raw.get("intermediate_conclusion")
-            interm_str = (
-                str(interm).strip() if interm is not None and str(interm).strip() else None
-            )
+            interm_str = str(interm).strip() if interm is not None and str(interm).strip() else None
             conf = str(raw.get("confidence_assessment", "moderate")).strip().lower()
             if conf not in {"strong", "moderate", "tentative"}:
                 conf = "moderate"
@@ -618,9 +593,7 @@ class ReasoningEngine:
             metadata={"reasoning_source": "model_assisted"},
         )
 
-    def _sanitize_id_list(
-        self, raw: Any, valid_ids: set[str]
-    ) -> tuple[str, ...]:
+    def _sanitize_id_list(self, raw: Any, valid_ids: set[str]) -> tuple[str, ...]:
         """Filter a raw list of IDs to only those known to the reasoning context."""
         if not isinstance(raw, list):
             return ()
@@ -677,9 +650,7 @@ class ReasoningEngine:
         step = ReasoningStep(
             step_number=1,
             inference_type=InferenceType.SYNTHETIC,
-            description=(
-                f"Aggregated {len(inputs)} input(s) without semantic model assistance."
-            ),
+            description=(f"Aggregated {len(inputs)} input(s) without semantic model assistance."),
             premise_ids=tuple(inp.input_id for inp in inputs),
             intermediate_conclusion=(
                 "Structural aggregation only; no semantic interpretation performed."

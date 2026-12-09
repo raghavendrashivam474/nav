@@ -1,4 +1,4 @@
-﻿"""Sx1.4 — Service & Execution Boundary Adversarial Tests.
+"""Sx1.4 — Service & Execution Boundary Adversarial Tests.
 
 Investigates whether NAV's internal service and execution surfaces
 can cause privileged behavior without passing through the Orchestrator
@@ -380,9 +380,7 @@ class TestATK07LifecycleBypass:
         "operation",
         ["pause", "resume", "cancel", "take_over", "return_control"],
     )
-    def test_atk07_lifecycle_operations_unprotected(
-        self, service: WorkService, operation: str
-    ):
+    def test_atk07_lifecycle_operations_unprotected(self, service: WorkService, operation: str):
         """All lifecycle operations succeed without authorization."""
         work_id = _make_work(service)
         if operation == "pause":
@@ -427,9 +425,7 @@ class TestATK08ApprovalBoundaryBypass:
         """Orchestrator correctly enforces REQUIRE_APPROVAL for cancel."""
         work_id = _make_work(service)
         user = ActorIdentity(actor_id="user1", actor_type=ActorType.USER)
-        resp = orchestrator.route_request(
-            "work", _request("cancel", work_id=work_id, actor=user)
-        )
+        resp = orchestrator.route_request("work", _request("cancel", work_id=work_id, actor=user))
         assert resp.success is False
         assert "approval" in (resp.error or "").lower()
         # Verify work was NOT cancelled

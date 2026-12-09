@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S28: Decision Engine.
 
 Executes explicit, inspectable, and traceable alternative evaluation.
@@ -340,5 +340,3 @@ class DecisionEngine:
 
         result: dict[str, Any] = {str(k): v for k, v in parsed.items()}
         return result
-
-

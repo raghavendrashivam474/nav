@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S26: Comparison Engine.
 
 Provides deterministic and model-assisted comparative evaluations across
@@ -110,9 +110,7 @@ class ComparisonEngine:
         status_map = {f.finding_id: f.status for f in findings}
         supported_findings = [f for f in findings if f.status == FindingState.SUPPORTED]
         contested_findings = [f for f in findings if f.status == FindingState.CONTESTED]
-        inconclusive_findings = [
-            f for f in findings if f.status == FindingState.INCONCLUSIVE
-        ]
+        inconclusive_findings = [f for f in findings if f.status == FindingState.INCONCLUSIVE]
 
         favored_id: str | None = None
         if len(supported_findings) == 1 and len(findings) == 2:
@@ -141,9 +139,8 @@ class ComparisonEngine:
             )
         else:
             rel = ComparisonRelationship.DIFFERENT
-            status_summary = (
-                "Findings exhibit different support states: "
-                + ", ".join(f"{fid}: {st.value}" for fid, st in status_map.items())
+            status_summary = "Findings exhibit different support states: " + ", ".join(
+                f"{fid}: {st.value}" for fid, st in status_map.items()
             )
 
         evaluations.append(
@@ -160,14 +157,9 @@ class ComparisonEngine:
 
         # 2. Evaluate Evidence Breadth
         counts = {f.finding_id: len(f.supporting_evidence) for f in findings}
-        sorted_by_count = sorted(
-            findings, key=lambda x: len(x.supporting_evidence), reverse=True
-        )
+        sorted_by_count = sorted(findings, key=lambda x: len(x.supporting_evidence), reverse=True)
         breadth_favored: str | None = None
-        if (
-            len(findings) == 2
-            and counts[findings[0].finding_id] != counts[findings[1].finding_id]
-        ):
+        if len(findings) == 2 and counts[findings[0].finding_id] != counts[findings[1].finding_id]:
             breadth_favored = sorted_by_count[0].finding_id
             breadth_rel = ComparisonRelationship.SUPERIOR
             fav_cnt = len(sorted_by_count[0].supporting_evidence)
@@ -199,9 +191,7 @@ class ComparisonEngine:
         )
 
         # 3. Evaluate Conflict State
-        contradiction_counts = {
-            f.finding_id: len(f.contradicting_evidence) for f in findings
-        }
+        contradiction_counts = {f.finding_id: len(f.contradicting_evidence) for f in findings}
         has_any_conflict = any(c > 0 for c in contradiction_counts.values())
         if not has_any_conflict:
             conflict_rel = ComparisonRelationship.EQUIVALENT
@@ -213,12 +203,8 @@ class ComparisonEngine:
             )
         else:
             conflict_rel = ComparisonRelationship.CONTRADICTORY
-            conflict_summary = (
-                "Contradictions detected in finding evidence: "
-                + ", ".join(
-                    f"{fid}: {c} contradictions"
-                    for fid, c in contradiction_counts.items()
-                )
+            conflict_summary = "Contradictions detected in finding evidence: " + ", ".join(
+                f"{fid}: {c} contradictions" for fid, c in contradiction_counts.items()
             )
             overall_state = ComparisonState.CONTESTED
 
@@ -319,9 +305,8 @@ class ComparisonEngine:
             prov_summary = f"All evidence items originate from same source: '{src_val}'."
         else:
             prov_rel = ComparisonRelationship.DIFFERENT
-            prov_summary = (
-                "Items originate from different sources: "
-                + ", ".join(f"{eid} -> {src}" for eid, src in sources.items())
+            prov_summary = "Items originate from different sources: " + ", ".join(
+                f"{eid} -> {src}" for eid, src in sources.items()
             )
 
         evaluations.append(
@@ -343,9 +328,7 @@ class ComparisonEngine:
             and getattr(r, "target_evidence_id", None) in id_set
         ]
 
-        has_contradiction = any(
-            r.relation_type == RelationType.CONTRADICTS for r in relevant_rels
-        )
+        has_contradiction = any(r.relation_type == RelationType.CONTRADICTS for r in relevant_rels)
         has_corroboration = any(
             r.relation_type in (RelationType.SUPPORTS, RelationType.CORROBORATES)
             for r in relevant_rels
@@ -354,8 +337,7 @@ class ComparisonEngine:
         if has_contradiction and has_corroboration:
             pol_rel = ComparisonRelationship.CONTRADICTORY
             pol_summary = (
-                "Evidence items have both corroborating and contradicting "
-                "structural relationships."
+                "Evidence items have both corroborating and contradicting structural relationships."
             )
             comp_state = ComparisonState.CONTESTED
         elif has_contradiction:
@@ -381,8 +363,7 @@ class ComparisonEngine:
         )
 
         summary = (
-            f"Evidence comparison across {len(evidence_items)} items. "
-            f"State: {comp_state.value}."
+            f"Evidence comparison across {len(evidence_items)} items. State: {comp_state.value}."
         )
         uncertainty = "Evidence comparison reflects currently recorded graph relations."
 
@@ -422,17 +403,14 @@ class ComparisonEngine:
 
         if self._gateway is None:
             # Fallback deterministic comparison when no gateway is configured
-            return self._fallback_semantic_comparison(
-                subjects, dimensions, title, evidence
-            )
+            return self._fallback_semantic_comparison(subjects, dimensions, title, evidence)
 
         ev_list = evidence or []
         evidence_ids = [e.evidence_id for e in ev_list]
 
         # Prepare encapsulated prompt
         subject_descriptions = "\n".join(
-            f"- Subject ID: {s.subject_id} | Label: {s.label} | "
-            f"Type: {s.subject_type.value}"
+            f"- Subject ID: {s.subject_id} | Label: {s.label} | Type: {s.subject_type.value}"
             for s in subjects
         )
         dimension_descriptions = "\n".join(
@@ -497,12 +475,8 @@ class ComparisonEngine:
                 evidence_ids=evidence_ids,
             )
         except Exception as exc:
-            logger.warning(
-                "AI comparative analysis failed: %s. Using fallback.", exc
-            )
-            return self._fallback_semantic_comparison(
-                subjects, dimensions, title, evidence
-            )
+            logger.warning("AI comparative analysis failed: %s. Using fallback.", exc)
+            return self._fallback_semantic_comparison(subjects, dimensions, title, evidence)
 
     # ------------------------------------------------------------------
     # Parsing and Fallbacks
@@ -564,9 +538,7 @@ class ComparisonEngine:
             dimensions=tuple(dimensions),
             evaluations=tuple(evaluations),
             summary=str(data.get("summary", "Model comparison completed.")),
-            uncertainty=str(
-                data.get("uncertainty", "Model-generated analytical interpretation.")
-            ),
+            uncertainty=str(data.get("uncertainty", "Model-generated analytical interpretation.")),
             evidence_basis=tuple(evidence_ids),
         )
 
@@ -596,9 +568,7 @@ class ComparisonEngine:
         )
 
         fallback_state = (
-            ComparisonState.INSUFFICIENT_DATA
-            if not ev_list
-            else ComparisonState.INCONCLUSIVE
+            ComparisonState.INSUFFICIENT_DATA if not ev_list else ComparisonState.INCONCLUSIVE
         )
         return ComparisonResult(
             comparison_id=str(uuid4()),

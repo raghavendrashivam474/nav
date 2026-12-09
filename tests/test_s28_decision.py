@@ -209,9 +209,7 @@ class TestDecisionEngineDeterministic:
                 DecisionAlternative("a", "Car A"),
                 DecisionAlternative("b", "Car B"),
             ),
-            criteria=(
-                DecisionCriterion("c1", "Budget", constraint_type=ConstraintType.HARD),
-            ),
+            criteria=(DecisionCriterion("c1", "Budget", constraint_type=ConstraintType.HARD),),
         )
         evals = [
             AlternativeEvaluation("a", "c1", True, "Within budget"),
@@ -230,9 +228,7 @@ class TestDecisionEngineDeterministic:
                 DecisionAlternative("a", "Car A"),
                 DecisionAlternative("b", "Car B"),
             ),
-            criteria=(
-                DecisionCriterion("c1", "Budget", constraint_type=ConstraintType.HARD),
-            ),
+            criteria=(DecisionCriterion("c1", "Budget", constraint_type=ConstraintType.HARD),),
         )
         evals = [
             AlternativeEvaluation("a", "c1", False, "Exceeds budget"),
@@ -250,9 +246,7 @@ class TestDecisionEngineDeterministic:
                 DecisionAlternative("a", "Car A"),
                 DecisionAlternative("b", "Car B"),
             ),
-            criteria=(
-                DecisionCriterion("c1", "Budget", constraint_type=ConstraintType.HARD),
-            ),
+            criteria=(DecisionCriterion("c1", "Budget", constraint_type=ConstraintType.HARD),),
         )
         evals = [
             AlternativeEvaluation("a", "c1", True, "Within budget"),
@@ -287,28 +281,30 @@ class TestDecisionEngineDeterministic:
 
 class TestDecisionEngineModelAssisted:
     def test_model_selects_winner(self) -> None:
-        mock_response = json.dumps({
-            "selected_alternative_id": "b",
-            "state": "decided",
-            "rationale": "Option B offers superior performance per dollar.",
-            "trade_offs": "Option B is slightly heavier.",
-            "risks": "Newer vendor with shorter track record.",
-            "limitations": "Benchmark data is synthetic.",
-            "evaluations": [
-                {
-                    "alternative_id": "b",
-                    "criterion_id": "c1",
-                    "satisfies": True,
-                    "assessment": "High perf",
-                },
-                {
-                    "alternative_id": "a",
-                    "criterion_id": "c1",
-                    "satisfies": False,
-                    "assessment": "Lower perf",
-                },
-            ],
-        })
+        mock_response = json.dumps(
+            {
+                "selected_alternative_id": "b",
+                "state": "decided",
+                "rationale": "Option B offers superior performance per dollar.",
+                "trade_offs": "Option B is slightly heavier.",
+                "risks": "Newer vendor with shorter track record.",
+                "limitations": "Benchmark data is synthetic.",
+                "evaluations": [
+                    {
+                        "alternative_id": "b",
+                        "criterion_id": "c1",
+                        "satisfies": True,
+                        "assessment": "High perf",
+                    },
+                    {
+                        "alternative_id": "a",
+                        "criterion_id": "c1",
+                        "satisfies": False,
+                        "assessment": "Lower perf",
+                    },
+                ],
+            }
+        )
         gateway = _StaticGateway(mock_response)
         engine = DecisionEngine(gateway=gateway)
 
@@ -368,15 +364,17 @@ class TestDecisionEngineModelAssisted:
         assert result.selected_alternative_id is None
 
     def test_model_markdown_wrapped_json_parsed_correctly(self) -> None:
-        payload = json.dumps({
-            "selected_alternative_id": "a",
-            "state": "decided",
-            "rationale": "Clear winner.",
-            "trade_offs": "None",
-            "risks": "None",
-            "limitations": "None",
-            "evaluations": [],
-        })
+        payload = json.dumps(
+            {
+                "selected_alternative_id": "a",
+                "state": "decided",
+                "rationale": "Clear winner.",
+                "trade_offs": "None",
+                "risks": "None",
+                "limitations": "None",
+                "evaluations": [],
+            }
+        )
         wrapped = f"```json\n{payload}\n```"
         gateway = _StaticGateway(wrapped)
         engine = DecisionEngine(gateway=gateway)
@@ -444,9 +442,7 @@ class TestDecisionService:
                 DecisionAlternative("p1", "Phone 1"),
                 DecisionAlternative("p2", "Phone 2"),
             ),
-            criteria=(
-                DecisionCriterion("c1", "Price", constraint_type=ConstraintType.HARD),
-            ),
+            criteria=(DecisionCriterion("c1", "Price", constraint_type=ConstraintType.HARD),),
         )
         evals = [
             AlternativeEvaluation("p1", "c1", True, "Under budget"),
@@ -551,4 +547,3 @@ class TestDecisionCapability:
         assert resp.success is False
         assert resp.error is not None
         assert "Unknown decision action" in resp.error
-

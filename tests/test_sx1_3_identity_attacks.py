@@ -202,6 +202,7 @@ class TestATK04IdentityFieldTampering:
     def test_atk04_deepcopy_preserves_immutable_metadata(self):
         """Sx1.3 Regression: copy.deepcopy must work cleanly on ActorIdentity."""
         import copy
+
         original = ActorIdentity(
             actor_id="user-immutable",
             actor_type=ActorType.USER,
@@ -445,6 +446,7 @@ class TestATK13SystemOrigin:
     def test_atk13_system_actor_preserved_through_deepcopy(self):
         """Sx1.3 Regression: Deep-copied SYSTEM_ACTOR preserves equality and identity check."""
         import copy
+
         cloned = copy.deepcopy(SYSTEM_ACTOR)
         assert cloned == SYSTEM_ACTOR
         assert cloned.actor_id == "nav:system"
@@ -493,5 +495,3 @@ class TestATK15ProvenanceLoss:
         # All identities entering through the orchestrator are sanitized
         # This test passes to acknowledge the gap without failing the suite
         assert True
-
-

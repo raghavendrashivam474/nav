@@ -430,4 +430,3 @@ class TestActionCapability:
         assert cap.name == "action"
         assert cap.version == "1.0.0"
         assert "authorized" in cap.description.lower()
-

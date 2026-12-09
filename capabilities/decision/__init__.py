@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S28: Decision Subsystem.
 
 Provides explicit, inspectable, and traceable alternative selection

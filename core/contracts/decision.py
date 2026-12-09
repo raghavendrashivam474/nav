@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S28: Decision Contracts.
 
 Defines the structured decision boundary. Represents explicit, inspectable,
@@ -247,19 +247,13 @@ class DecisionResult:
                     f"not found in alternatives."
                 )
         # NO_FEASIBLE_ALTERNATIVE must not have a selection
-        if (
-            self.state == DecisionState.NO_FEASIBLE_ALTERNATIVE
-            and self.selected_alternative_id
-        ):
+        if self.state == DecisionState.NO_FEASIBLE_ALTERNATIVE and self.selected_alternative_id:
             raise ValueError(
                 "DecisionResult with state NO_FEASIBLE_ALTERNATIVE "
                 "must not have a selected_alternative_id."
             )
         # INSUFFICIENT_INPUTS must not have a selection
-        if (
-            self.state == DecisionState.INSUFFICIENT_INPUTS
-            and self.selected_alternative_id
-        ):
+        if self.state == DecisionState.INSUFFICIENT_INPUTS and self.selected_alternative_id:
             raise ValueError(
                 "DecisionResult with state INSUFFICIENT_INPUTS "
                 "must not have a selected_alternative_id."

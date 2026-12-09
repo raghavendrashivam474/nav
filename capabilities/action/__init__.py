@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S29: Action Subsystem.
 
 Provides explicit, inspectable, and authorized operation execution

@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S27: Reasoning Capability.
 
 Implements the Capability interface for Orchestrator routing and Sx1
@@ -83,9 +83,7 @@ class ReasoningCapability(Capability):
                     request.request_id, request.payload, question
                 )
             elif action == "reason":
-                return self._handle_reason(
-                    request.request_id, request.payload, question
-                )
+                return self._handle_reason(request.request_id, request.payload, question)
             else:
                 return Response(
                     request_id=request.request_id,
@@ -115,9 +113,7 @@ class ReasoningCapability(Capability):
                 request_id=request_id,
                 data={},
                 success=False,
-                error=(
-                    "Action 'reason_over_findings' requires a non-empty 'findings' list."
-                ),
+                error=("Action 'reason_over_findings' requires a non-empty 'findings' list."),
             )
 
         finding_objs: list[Finding] = []
@@ -133,12 +129,8 @@ class ReasoningCapability(Capability):
                             status=FindingState(
                                 item.get("status", FindingState.INCONCLUSIVE.value)
                             ),
-                            supporting_evidence=tuple(
-                                item.get("supporting_evidence", ())
-                            ),
-                            contradicting_evidence=tuple(
-                                item.get("contradicting_evidence", ())
-                            ),
+                            supporting_evidence=tuple(item.get("supporting_evidence", ())),
+                            contradicting_evidence=tuple(item.get("contradicting_evidence", ())),
                             uncertainty=str(item.get("uncertainty", "")),
                             evidence_basis=tuple(item.get("evidence_basis", ())),
                             synthesis_basis=str(item.get("synthesis_basis", "")),
@@ -206,9 +198,7 @@ class ReasoningCapability(Capability):
             success=True,
         )
 
-    def _handle_reason(
-        self, request_id: str, payload: dict[str, Any], question: str
-    ) -> Response:
+    def _handle_reason(self, request_id: str, payload: dict[str, Any], question: str) -> Response:
         raw_inputs = payload.get("inputs", [])
         if not isinstance(raw_inputs, list) or not raw_inputs:
             return Response(
@@ -272,9 +262,7 @@ class ReasoningCapability(Capability):
             ComparisonSubject(
                 subject_id=str(s["subject_id"]),
                 label=str(s["label"]),
-                subject_type=SubjectType(
-                    s.get("subject_type", SubjectType.CLAIM.value)
-                ),
+                subject_type=SubjectType(s.get("subject_type", SubjectType.CLAIM.value)),
                 reference_id=s.get("reference_id"),
                 metadata=dict(s.get("metadata", {})),
             )
@@ -307,9 +295,7 @@ class ReasoningCapability(Capability):
         return ComparisonResult(
             comparison_id=str(raw["comparison_id"]),
             title=str(raw["title"]),
-            state=ComparisonState(
-                raw.get("state", ComparisonState.INCONCLUSIVE.value)
-            ),
+            state=ComparisonState(raw.get("state", ComparisonState.INCONCLUSIVE.value)),
             subjects=subjects,
             dimensions=dimensions,
             evaluations=evaluations,

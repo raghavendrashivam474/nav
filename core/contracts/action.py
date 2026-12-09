@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S29: Action Contracts.
 
 Defines the structured action boundary. Represents explicit, inspectable,
@@ -93,24 +93,32 @@ _STATE_OUTCOME_MAP: dict[ActionState, ActionOutcome] = {
 }
 
 VALID_TRANSITIONS: dict[ActionState, frozenset[ActionState]] = {
-    ActionState.REQUESTED: frozenset({
-        ActionState.VALIDATED,
-        ActionState.REJECTED,
-    }),
-    ActionState.VALIDATED: frozenset({
-        ActionState.AUTHORIZED,
-        ActionState.REJECTED,
-    }),
-    ActionState.AUTHORIZED: frozenset({
-        ActionState.EXECUTING,
-        ActionState.REJECTED,
-        ActionState.CANCELLED,
-    }),
-    ActionState.EXECUTING: frozenset({
-        ActionState.SUCCEEDED,
-        ActionState.FAILED,
-        ActionState.UNKNOWN,
-    }),
+    ActionState.REQUESTED: frozenset(
+        {
+            ActionState.VALIDATED,
+            ActionState.REJECTED,
+        }
+    ),
+    ActionState.VALIDATED: frozenset(
+        {
+            ActionState.AUTHORIZED,
+            ActionState.REJECTED,
+        }
+    ),
+    ActionState.AUTHORIZED: frozenset(
+        {
+            ActionState.EXECUTING,
+            ActionState.REJECTED,
+            ActionState.CANCELLED,
+        }
+    ),
+    ActionState.EXECUTING: frozenset(
+        {
+            ActionState.SUCCEEDED,
+            ActionState.FAILED,
+            ActionState.UNKNOWN,
+        }
+    ),
     # Terminal states — no further transitions.
     ActionState.SUCCEEDED: frozenset(),
     ActionState.FAILED: frozenset(),
@@ -152,22 +160,15 @@ class ActionRequest:
             raise ValueError("ActionRequest.target must not be empty.")
         if self.source not in ("decision", "direct"):
             raise ValueError(
-                f"ActionRequest.source must be 'decision' or 'direct', "
-                f"got '{self.source}'."
+                f"ActionRequest.source must be 'decision' or 'direct', got '{self.source}'."
             )
         if self.source == "decision" and not self.decision_id:
-            raise ValueError(
-                "ActionRequest with source='decision' must have a decision_id."
-            )
+            raise ValueError("ActionRequest with source='decision' must have a decision_id.")
         # Freeze mutable dicts (same pattern as security.py ActorIdentity)
         if not isinstance(self.parameters, MappingProxyType):
-            object.__setattr__(
-                self, "parameters", MappingProxyType(dict(self.parameters))
-            )
+            object.__setattr__(self, "parameters", MappingProxyType(dict(self.parameters)))
         if not isinstance(self.metadata, MappingProxyType):
-            object.__setattr__(
-                self, "metadata", MappingProxyType(dict(self.metadata))
-            )
+            object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))
 
 
 @dataclass(frozen=True)
@@ -208,7 +209,4 @@ class ActionResult:
             )
         # Freeze metadata
         if not isinstance(self.metadata, MappingProxyType):
-            object.__setattr__(
-                self, "metadata", MappingProxyType(dict(self.metadata))
-            )
-
+            object.__setattr__(self, "metadata", MappingProxyType(dict(self.metadata)))

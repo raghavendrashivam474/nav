@@ -126,17 +126,18 @@ Before formalizing the integration flow, the following architectural invariants 
 from core.contracts.action import ActionRequest, ActionType
 from core.contracts.decision import DecisionResult, DecisionState
 
+
 def build_action_request_from_decision(
     decision: DecisionResult,
     requester_id: str,
 ) -> ActionRequest:
     if decision.state != DecisionState.DECIDED:
         raise ValueError(f"Cannot act on undecided decision (state={decision.state.value})")
-    
+
     selected_id = decision.selected_alternative_id
     if not selected_id:
         raise ValueError("Decided DecisionResult missing selected_alternative_id")
-        
+
     alt = next((a for a in decision.alternatives if a.alternative_id == selected_id), None)
     if not alt:
         raise ValueError(f"Alternative '{selected_id}' not found in decision alternatives")
@@ -174,6 +175,7 @@ def build_action_request_from_decision(
 from core.contracts.action import ActionResult
 from core.contracts.observation import ObservationRequest, ObservationSource
 
+
 def build_observation_request_from_action(
     action_result: ActionResult,
     requester_id: str,
@@ -189,7 +191,9 @@ def build_observation_request_from_action(
         },
         requester_id=requester_id,
         metadata={
-            "executed_at": action_result.executed_at.isoformat() if action_result.executed_at else None,
+            "executed_at": action_result.executed_at.isoformat()
+            if action_result.executed_at
+            else None,
             "final_action_state": action_result.state.value,
         },
     )
@@ -208,6 +212,7 @@ def build_observation_request_from_action(
 ```python
 from core.contracts.observation import ObservationResult
 from core.contracts.reasoning import ReasoningInput, ReasoningInputType
+
 
 def build_reasoning_input_from_observation(
     observation_result: ObservationResult,

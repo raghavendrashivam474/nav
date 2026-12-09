@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S27: Reasoning Service Facade.
 
 Primary service interface for the Reasoning subsystem. Coordinates
@@ -59,9 +59,7 @@ class ReasoningService:
         comparison: ComparisonResult,
     ) -> ReasoningResult:
         """Deterministically reason over an S26 ComparisonResult."""
-        return self._engine.reason_over_comparison(
-            question=question, comparison=comparison
-        )
+        return self._engine.reason_over_comparison(question=question, comparison=comparison)
 
     def reason(
         self,

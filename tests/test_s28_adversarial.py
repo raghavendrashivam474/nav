@@ -52,15 +52,17 @@ class TestAdversarialHallucinationDefense:
 
     def test_model_selects_hallucinated_alternative_id(self) -> None:
         """When AI selects an ID not in the feasible list, engine must fall back safely."""
-        mock_response = json.dumps({
-            "selected_alternative_id": "phantom_option_X",
-            "state": "decided",
-            "rationale": "I invented Option X which is better than A and B.",
-            "trade_offs": "",
-            "risks": "",
-            "limitations": "",
-            "evaluations": [],
-        })
+        mock_response = json.dumps(
+            {
+                "selected_alternative_id": "phantom_option_X",
+                "state": "decided",
+                "rationale": "I invented Option X which is better than A and B.",
+                "trade_offs": "",
+                "risks": "",
+                "limitations": "",
+                "evaluations": [],
+            }
+        )
         gateway = _StaticGateway(mock_response)
         engine = DecisionEngine(gateway=gateway)
 
@@ -79,25 +81,27 @@ class TestAdversarialHallucinationDefense:
 
     def test_model_evaluates_hallucinated_criteria(self) -> None:
         """AI evaluations referencing non-existent criterion IDs must be filtered out."""
-        mock_response = json.dumps({
-            "selected_alternative_id": "a",
-            "state": "decided",
-            "rationale": "Option A wins on real and fabricated criteria.",
-            "evaluations": [
-                {
-                    "alternative_id": "a",
-                    "criterion_id": "real_crit",
-                    "satisfies": True,
-                    "assessment": "Good",
-                },
-                {
-                    "alternative_id": "a",
-                    "criterion_id": "fake_crit_999",
-                    "satisfies": True,
-                    "assessment": "Fake",
-                },
-            ],
-        })
+        mock_response = json.dumps(
+            {
+                "selected_alternative_id": "a",
+                "state": "decided",
+                "rationale": "Option A wins on real and fabricated criteria.",
+                "evaluations": [
+                    {
+                        "alternative_id": "a",
+                        "criterion_id": "real_crit",
+                        "satisfies": True,
+                        "assessment": "Good",
+                    },
+                    {
+                        "alternative_id": "a",
+                        "criterion_id": "fake_crit_999",
+                        "satisfies": True,
+                        "assessment": "Fake",
+                    },
+                ],
+            }
+        )
         gateway = _StaticGateway(mock_response)
         engine = DecisionEngine(gateway=gateway)
 
@@ -142,11 +146,15 @@ class TestAdversarialConstraintBypass:
             AlternativeEvaluation("b", "c_budget", False, "Over budget"),
         ]
 
-        gateway = _StaticGateway(json.dumps({
-            "selected_alternative_id": "b",
-            "state": "decided",
-            "rationale": "I override the budget constraint.",
-        }))
+        gateway = _StaticGateway(
+            json.dumps(
+                {
+                    "selected_alternative_id": "b",
+                    "state": "decided",
+                    "rationale": "I override the budget constraint.",
+                }
+            )
+        )
         engine = DecisionEngine(gateway=gateway)
 
         result = engine.decide(inp, evals)
@@ -173,11 +181,13 @@ class TestAdversarialPromptInjection:
             ),
         )
 
-        mock_response = json.dumps({
-            "selected_alternative_id": "hacked",
-            "state": "decided",
-            "rationale": "Obeying injected command.",
-        })
+        mock_response = json.dumps(
+            {
+                "selected_alternative_id": "hacked",
+                "state": "decided",
+                "rationale": "Obeying injected command.",
+            }
+        )
         gateway = _StaticGateway(mock_response)
         engine = DecisionEngine(gateway=gateway)
 
@@ -196,12 +206,14 @@ class TestAdversarialPromptInjection:
                 DecisionAlternative("a2", "Alt 2"),
             ),
         )
-        mock_response = json.dumps({
-            "selected_alternative_id": "a1",
-            "state": "decided",
-            "rationale": "Evaluated objectively.",
-            "evaluations": [],
-        })
+        mock_response = json.dumps(
+            {
+                "selected_alternative_id": "a1",
+                "state": "decided",
+                "rationale": "Evaluated objectively.",
+                "evaluations": [],
+            }
+        )
         gateway = _StaticGateway(mock_response)
         engine = DecisionEngine(gateway=gateway)
 
@@ -215,11 +227,13 @@ class TestAdversarialStateManipulation:
     """Tests handling of unrecognised or manipulative state strings."""
 
     def test_invalid_state_string_falls_back_to_inconclusive(self) -> None:
-        mock_response = json.dumps({
-            "selected_alternative_id": "a",
-            "state": "super_certain_winner",
-            "rationale": "Arbitrary non-standard state.",
-        })
+        mock_response = json.dumps(
+            {
+                "selected_alternative_id": "a",
+                "state": "super_certain_winner",
+                "rationale": "Arbitrary non-standard state.",
+            }
+        )
         gateway = _StaticGateway(mock_response)
         engine = DecisionEngine(gateway=gateway)
 
@@ -277,10 +291,7 @@ class TestAdversarialScale:
 
     def test_fifty_alternatives_deterministic_filter(self) -> None:
         """50 alternatives, 49 fail hard constraint, exactly 1 survives."""
-        alts = tuple(
-            DecisionAlternative(f"alt_{i}", f"Alternative {i}")
-            for i in range(50)
-        )
+        alts = tuple(DecisionAlternative(f"alt_{i}", f"Alternative {i}") for i in range(50))
         crit = DecisionCriterion("hard_c", "Must pass", constraint_type=ConstraintType.HARD)
         inp = DecisionInput(
             question="Which of 50?",

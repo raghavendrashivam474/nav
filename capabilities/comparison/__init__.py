@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S26: Comparison Subsystem.
 
 Provides explicit, traceable, evidence-aware comparative intelligence

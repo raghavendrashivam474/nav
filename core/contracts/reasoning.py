@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S27: Reasoning Contracts.
 
 Defines the structured reasoning boundary. Represents explicit, inspectable,

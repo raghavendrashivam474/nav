@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S27: Reasoning Tests.
 
 Covers contracts, deterministic reasoning (findings & comparisons),
@@ -232,9 +232,7 @@ class TestReasonOverFindings:
         ]
         result = engine.reason_over_findings("Q?", findings)
         assert len(result.steps) >= 2
-        assert [s.step_number for s in result.steps] == list(
-            range(1, len(result.steps) + 1)
-        )
+        assert [s.step_number for s in result.steps] == list(range(1, len(result.steps) + 1))
 
 
 # ---------------------------------------------------------------------------
@@ -252,11 +250,7 @@ def _comparison(
         ComparisonSubject(subject_id="s2", label="Subject 2", subject_type=SubjectType.CLAIM),
     )
     dims = (ComparisonDimension(dimension_id="d1", name="D1"),)
-    rel = (
-        ComparisonRelationship.CONTRADICTORY
-        if contradiction
-        else ComparisonRelationship.SUPERIOR
-    )
+    rel = ComparisonRelationship.CONTRADICTORY if contradiction else ComparisonRelationship.SUPERIOR
     evaluations = (
         DimensionEvaluation(
             dimension_id="d1",

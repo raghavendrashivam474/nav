@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S29: Action Engine.
 
 Executes the action lifecycle: validation, authorization, execution,
@@ -119,9 +119,7 @@ class ActionEngine:
         # 1. Validate
         validation_error = self._validate(request)
         if validation_error:
-            return self._rejected(
-                action_id, request, f"Validation failed: {validation_error}"
-            )
+            return self._rejected(action_id, request, f"Validation failed: {validation_error}")
 
         # 2. Authorize
         auth_decision = self._authorize(request, actor)
@@ -251,4 +249,3 @@ class ActionEngine:
             message=reason,
             target=request.target,
         )
-

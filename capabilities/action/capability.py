@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S29: Action Capability.
 
 Implements the Capability interface for Orchestrator routing and Sx1
@@ -83,9 +83,7 @@ class ActionCapability(Capability):
     # Handlers
     # ------------------------------------------------------------------
 
-    def _handle_execute(
-        self, request_id: str, payload: dict[str, Any]
-    ) -> Response:
+    def _handle_execute(self, request_id: str, payload: dict[str, Any]) -> Response:
         # Parse action_type
         raw_type = str(payload.get("action_type", "")).strip()
         if not raw_type:
@@ -174,9 +172,7 @@ class ActionCapability(Capability):
             try:
                 return ActorIdentity(
                     actor_id=str(actor_data.get("actor_id", "nav:system")),
-                    actor_type=ActorType(
-                        actor_data.get("actor_type", "system")
-                    ),
+                    actor_type=ActorType(actor_data.get("actor_type", "system")),
                     trust_level=int(actor_data.get("trust_level", 0)),
                 )
             except (ValueError, TypeError):

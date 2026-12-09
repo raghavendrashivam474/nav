@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S28: Decision Service Facade.
 
 Primary service interface for the Decision subsystem. Coordinates
@@ -40,10 +40,7 @@ class DecisionService:
             comparison_service=comparison_service,
             gateway=gateway,
         )
-        self._comparison_service = (
-            comparison_service
-            or self._reasoning_service.comparison_service
-        )
+        self._comparison_service = comparison_service or self._reasoning_service.comparison_service
         self._engine = DecisionEngine(gateway=gateway)
 
     @property

@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S28: Decision Capability.
 
 Implements the Capability interface for Orchestrator routing and Sx1
@@ -83,9 +83,7 @@ class DecisionCapability(Capability):
     # Handlers
     # ------------------------------------------------------------------
 
-    def _handle_decide(
-        self, request_id: str, payload: dict[str, Any]
-    ) -> Response:
+    def _handle_decide(self, request_id: str, payload: dict[str, Any]) -> Response:
         question = str(payload.get("question", "")).strip()
         objective = str(payload.get("objective", "")).strip()
 

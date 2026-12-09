@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S26: Comparison Capability.
 
 Implements Capability interface for Orchestrator routing and S20 / Sx1
@@ -63,17 +63,11 @@ class ComparisonCapability(Capability):
 
         try:
             if action == "compare_findings":
-                return self._handle_compare_findings(
-                    request.request_id, request.payload, title
-                )
+                return self._handle_compare_findings(request.request_id, request.payload, title)
             elif action == "compare_evidence":
-                return self._handle_compare_evidence(
-                    request.request_id, request.payload, title
-                )
+                return self._handle_compare_evidence(request.request_id, request.payload, title)
             elif action == "compare_subjects":
-                return self._handle_compare_subjects(
-                    request.request_id, request.payload, title
-                )
+                return self._handle_compare_subjects(request.request_id, request.payload, title)
             else:
                 return Response(
                     request_id=request.request_id,
@@ -100,8 +94,7 @@ class ComparisonCapability(Capability):
                 data={},
                 success=False,
                 error=(
-                    "Action 'compare_findings' requires a 'findings' list "
-                    "with at least 2 items."
+                    "Action 'compare_findings' requires a 'findings' list with at least 2 items."
                 ),
             )
 
@@ -114,15 +107,9 @@ class ComparisonCapability(Capability):
                     Finding(
                         finding_id=str(item["finding_id"]),
                         claim=str(item["claim"]),
-                        status=FindingState(
-                            item.get("status", FindingState.INCONCLUSIVE.value)
-                        ),
-                        supporting_evidence=tuple(
-                            item.get("supporting_evidence", ())
-                        ),
-                        contradicting_evidence=tuple(
-                            item.get("contradicting_evidence", ())
-                        ),
+                        status=FindingState(item.get("status", FindingState.INCONCLUSIVE.value)),
+                        supporting_evidence=tuple(item.get("supporting_evidence", ())),
+                        contradicting_evidence=tuple(item.get("contradicting_evidence", ())),
                         uncertainty=str(item.get("uncertainty", "")),
                         evidence_basis=tuple(item.get("evidence_basis", ())),
                         synthesis_basis=str(item.get("synthesis_basis", "")),
@@ -146,8 +133,7 @@ class ComparisonCapability(Capability):
                 data={},
                 success=False,
                 error=(
-                    "Action 'compare_evidence' requires an 'evidence_ids' list "
-                    "with at least 2 IDs."
+                    "Action 'compare_evidence' requires an 'evidence_ids' list with at least 2 IDs."
                 ),
             )
 
@@ -171,8 +157,7 @@ class ComparisonCapability(Capability):
                 data={},
                 success=False,
                 error=(
-                    "Action 'compare_subjects' requires a 'subjects' list "
-                    "with at least 2 subjects."
+                    "Action 'compare_subjects' requires a 'subjects' list with at least 2 subjects."
                 ),
             )
         if not isinstance(raw_dimensions, list) or len(raw_dimensions) < 1:
@@ -193,9 +178,7 @@ class ComparisonCapability(Capability):
                 else ComparisonSubject(
                     subject_id=str(s["subject_id"]),
                     label=str(s["label"]),
-                    subject_type=SubjectType(
-                        s.get("subject_type", SubjectType.CLAIM.value)
-                    ),
+                    subject_type=SubjectType(s.get("subject_type", SubjectType.CLAIM.value)),
                     reference_id=s.get("reference_id"),
                     metadata=dict(s.get("metadata", {})),
                 )
@@ -228,4 +211,3 @@ class ComparisonCapability(Capability):
             data={"comparison": result},
             success=True,
         )
-

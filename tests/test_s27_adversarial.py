@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S27: Reasoning Adversarial Tests.
 
 Tests reasoning engine and capability behavior under hostile, malformed,
@@ -120,9 +120,8 @@ class TestReasoningAdversarial:
             {
                 "finding_id": f"f_{i}",
                 "claim": f"Synthesized claim {i} " * 5,
-                'status': (
-                    FindingState.SUPPORTED.value if i % 2 == 0
-                    else FindingState.CONTESTED.value
+                "status": (
+                    FindingState.SUPPORTED.value if i % 2 == 0 else FindingState.CONTESTED.value
                 ),
                 "supporting_evidence": [f"e_{i}"],
                 "contradicting_evidence": [],

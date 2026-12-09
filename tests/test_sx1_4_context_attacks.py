@@ -1,4 +1,4 @@
-﻿"""Sx1.4 — Context, Confused Deputy & Execution Sink Tests (ATK-09 to ATK-15).
+"""Sx1.4 — Context, Confused Deputy & Execution Sink Tests (ATK-09 to ATK-15).
 
 Continuation of the service boundary adversarial suite.
 """
@@ -80,9 +80,7 @@ class TestATK09ContextStripping:
         self, orchestrator: Orchestrator, service: WorkService
     ):
         """Orchestrator handles missing _actor by defaulting to anonymous."""
-        resp = orchestrator.route_request(
-            "work", _request("create", objective="no actor")
-        )
+        resp = orchestrator.route_request("work", _request("create", objective="no actor"))
         assert resp.success is True
 
     def test_atk09_service_ignores_missing_actor(self, service: WorkService):
@@ -92,9 +90,7 @@ class TestATK09ContextStripping:
         work = service.cancel_work(work_id)
         assert work.status.value == "cancelled"
 
-    def test_atk09_security_service_defaults_to_system(
-        self, security: SecurityService
-    ):
+    def test_atk09_security_service_defaults_to_system(self, security: SecurityService):
         """SecurityService.authorize() with no actor defaults to SYSTEM.
 
         This is a backward-compat design decision, but means any direct
@@ -177,9 +173,7 @@ class TestATK11ConfusedDeputy:
     component obtains a service reference, it can perform any operation.
     """
 
-    def test_atk11_service_does_not_distinguish_callers(
-        self, service: WorkService
-    ):
+    def test_atk11_service_does_not_distinguish_callers(self, service: WorkService):
         """WorkService treats all callers identically."""
         work_id = _make_work(service)
         # No caller identity is checked
@@ -208,21 +202,15 @@ class TestATK11ConfusedDeputy:
 class TestATK12PrivilegedInternalCaller:
     """What happens if a privileged internal component is misused?"""
 
-    def test_atk12_security_service_direct_authorize_grants_system(
-        self, security: SecurityService
-    ):
+    def test_atk12_security_service_direct_authorize_grants_system(self, security: SecurityService):
         """Direct SecurityService.authorize() with no actor grants SYSTEM."""
         decision = security.authorize(action="work.delete", resource="w1")
         assert decision.outcome.value == "allow"
 
-    def test_atk12_security_service_with_explicit_actor(
-        self, security: SecurityService
-    ):
+    def test_atk12_security_service_with_explicit_actor(self, security: SecurityService):
         """SecurityService respects explicit actor when provided."""
         user = ActorIdentity(actor_id="user1", actor_type=ActorType.USER)
-        decision = security.authorize(
-            actor=user, action="work.cancel", resource="w1"
-        )
+        decision = security.authorize(actor=user, action="work.cancel", resource="w1")
         assert decision.outcome.value == "require_approval"
 
 
@@ -237,27 +225,23 @@ class TestATK13ErrorBoundary:
     Sx1.1-B and Sx1.2 established fail-closed. Verify at service level.
     """
 
-    def test_atk13_orchestrator_fails_closed_on_auth_exception(
-        self, registry: CapabilityRegistry
-    ):
+    def test_atk13_orchestrator_fails_closed_on_auth_exception(self, registry: CapabilityRegistry):
         """Orchestrator returns error response on security exception."""
+
         # Create orchestrator with a broken security service
         class BrokenSecurity:
             def authorize(self, **kw):
                 raise RuntimeError("security exploded")
 
         orch = Orchestrator(
-            registry=registry, security_service=BrokenSecurity()  # type: ignore
+            registry=registry,
+            security_service=BrokenSecurity(),  # type: ignore
         )
-        resp = orch.route_request(
-            "work", _request("create", objective="test")
-        )
+        resp = orch.route_request("work", _request("create", objective="test"))
         assert resp.success is False
         assert "failure" in (resp.error or "").lower()
 
-    def test_atk13_service_exception_does_not_escalate(
-        self, service: WorkService
-    ):
+    def test_atk13_service_exception_does_not_escalate(self, service: WorkService):
         """Service exceptions do not grant elevated privileges."""
         with pytest.raises(ValueError, match="not found"):
             service.cancel_work("nonexistent-work-id")
@@ -271,9 +255,7 @@ class TestATK13ErrorBoundary:
 class TestATK14NestedExecution:
     """Can nested execution change actor, action, or acquire authority?"""
 
-    def test_atk14_work_steps_do_not_carry_actor(
-        self, service: WorkService
-    ):
+    def test_atk14_work_steps_do_not_carry_actor(self, service: WorkService):
         """Work steps do not independently carry actor context."""
         work_id = _make_work(service)
         work = service.auto_plan(work_id)
@@ -303,9 +285,7 @@ class TestATK15ExecutionSinks:
         # The actual execution sink is the SQLite database
         assert work is not None
 
-    def test_atk15_repository_is_only_persistence_sink(
-        self, repo: SQLiteWorkRepository
-    ):
+    def test_atk15_repository_is_only_persistence_sink(self, repo: SQLiteWorkRepository):
         """The only current I/O sink is the SQLite database file."""
         import inspect
 

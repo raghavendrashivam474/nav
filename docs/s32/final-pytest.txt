@@ -1106,4 +1106,4 @@ tests/test_voice_tts.py::TestMockTTS::test_records_calls PASSED          [ 99%]
 tests/test_voice_tts.py::TestTTSFactory::test_mock_provider_selectable PASSED [ 99%]
 tests/test_voice_tts.py::TestTTSFactory::test_unknown_provider_raises PASSED [100%]
 
-=============== 1097 passed, 2 skipped, 2 deselected in 21.54s ================
+=============== 1097 passed, 2 skipped, 2 deselected in 21.95s ================

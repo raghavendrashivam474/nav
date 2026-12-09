@@ -55,6 +55,7 @@ from core.orchestration.orchestrator import Orchestrator
 # FIXTURES & HELPERS
 # ===================================================================
 
+
 def _make_source(
     name: str = "Test Source",
     url: str | None = "https://example.com",
@@ -107,6 +108,7 @@ def _make_finding(
 # 1. CONTRACT TESTS
 # ===================================================================
 
+
 class TestComparisonContracts:
     """Validate frozen immutability and validation constraints."""
 
@@ -144,9 +146,7 @@ class TestComparisonContracts:
     def test_comparison_result_requires_min_two_subjects(self) -> None:
         sub1 = ComparisonSubject(subject_id="s1", label="Sub 1")
         dim1 = ComparisonDimension(dimension_id="d1", name="Dim 1")
-        ev1 = DimensionEvaluation(
-            dimension_id="d1", relationship=ComparisonRelationship.SIMILAR
-        )
+        ev1 = DimensionEvaluation(dimension_id="d1", relationship=ComparisonRelationship.SIMILAR)
 
         # 1 subject -> Error
         with pytest.raises(ValueError, match="requires at least 2 subjects"):
@@ -181,6 +181,7 @@ class TestComparisonContracts:
 # 2. DETERMINISTIC FINDING COMPARISON TESTS
 # ===================================================================
 
+
 class TestDeterministicFindingComparison:
     """Test deterministic evaluation of S25 Findings."""
 
@@ -198,9 +199,7 @@ class TestDeterministicFindingComparison:
         assert result.state == ComparisonState.CONTESTED  # Contradictions present in f2
         assert len(result.evaluations) == 3
         # Support status dimension
-        status_eval = next(
-            e for e in result.evaluations if e.dimension_id == "support_status"
-        )
+        status_eval = next(e for e in result.evaluations if e.dimension_id == "support_status")
         assert status_eval.favored_subject_id == "f1"
         assert status_eval.relationship == ComparisonRelationship.SUPERIOR
 
@@ -213,16 +212,12 @@ class TestDeterministicFindingComparison:
         f1 = _make_finding(
             "f1", "Finding 1", FindingState.SUPPORTED, ("e1", "e2", "e3"), (), ("e1", "e2", "e3")
         )
-        f2 = _make_finding(
-            "f2", "Finding 2", FindingState.SUPPORTED, ("e4",), (), ("e4",)
-        )
+        f2 = _make_finding("f2", "Finding 2", FindingState.SUPPORTED, ("e4",), (), ("e4",))
 
         result = engine.compare_findings([f1, f2], title="Support breadth")
 
         assert result.state == ComparisonState.CONCLUSIVE
-        breadth_eval = next(
-            e for e in result.evaluations if e.dimension_id == "evidence_breadth"
-        )
+        breadth_eval = next(e for e in result.evaluations if e.dimension_id == "evidence_breadth")
         assert breadth_eval.favored_subject_id == "f1"
         assert breadth_eval.relationship == ComparisonRelationship.SUPERIOR
 
@@ -231,34 +226,25 @@ class TestDeterministicFindingComparison:
 # 3. DETERMINISTIC EVIDENCE COMPARISON TESTS
 # ===================================================================
 
+
 class TestDeterministicEvidenceComparison:
     """Test deterministic evaluation of S24 Evidence items."""
 
     def test_compare_evidence_different_sources_and_contradiction(self) -> None:
         service = EvidenceService()
-        ev1 = _make_evidence(
-            "e1", "Claim 1", source_name="Source Alpha", provider_id="prov-a"
-        )
-        ev2 = _make_evidence(
-            "e2", "Claim 2", source_name="Source Beta", provider_id="prov-b"
-        )
+        ev1 = _make_evidence("e1", "Claim 1", source_name="Source Alpha", provider_id="prov-a")
+        ev2 = _make_evidence("e2", "Claim 2", source_name="Source Beta", provider_id="prov-b")
         service._store.add_evidence(ev1)
         service._store.add_evidence(ev2)
-        service.record_relation(
-            "e1", "e2", RelationType.CONTRADICTS, basis="Direct contradiction"
-        )
+        service.record_relation("e1", "e2", RelationType.CONTRADICTS, basis="Direct contradiction")
 
         comp_service = ComparisonService(evidence_service=service)
         result = comp_service.compare_evidence_ids(["e1", "e2"])
 
         assert result.state == ComparisonState.CONTESTED
-        pol_eval = next(
-            e for e in result.evaluations if e.dimension_id == "relational_polarity"
-        )
+        pol_eval = next(e for e in result.evaluations if e.dimension_id == "relational_polarity")
         assert pol_eval.relationship == ComparisonRelationship.CONTRADICTORY
-        prov_eval = next(
-            e for e in result.evaluations if e.dimension_id == "provenance"
-        )
+        prov_eval = next(e for e in result.evaluations if e.dimension_id == "provenance")
         assert prov_eval.relationship == ComparisonRelationship.DIFFERENT
         assert set(result.evidence_basis) == {"e1", "e2"}
 
@@ -266,6 +252,7 @@ class TestDeterministicEvidenceComparison:
 # ===================================================================
 # 4. MODEL-ASSISTED COMPARISON & FALLBACKS
 # ===================================================================
+
 
 class TestModelAssistedComparison:
     """Test model-assisted comparison flow, schema validation, and fallbacks."""
@@ -328,6 +315,7 @@ class TestModelAssistedComparison:
 # 5. ORCHESTRATION & SECURITY INTEGRATION
 # ===================================================================
 
+
 class TestOrchestratorIntegration:
     """Test invocation through Orchestrator with security enforcement."""
 
@@ -338,12 +326,8 @@ class TestOrchestratorIntegration:
 
         orchestrator = Orchestrator(registry=registry)
 
-        f1 = _make_finding(
-            "f1", "Finding 1", FindingState.SUPPORTED, ("e1",), (), ("e1",)
-        )
-        f2 = _make_finding(
-            "f2", "Finding 2", FindingState.SUPPORTED, ("e2",), (), ("e2",)
-        )
+        f1 = _make_finding("f1", "Finding 1", FindingState.SUPPORTED, ("e1",), (), ("e1",))
+        f2 = _make_finding("f2", "Finding 2", FindingState.SUPPORTED, ("e2",), (), ("e2",))
 
         req = Request(
             request_id="req-101",
@@ -393,6 +377,7 @@ class TestOrchestratorIntegration:
 # 6. END-TO-END PIPELINE: S23 -> S24 -> S25 -> S26
 # ===================================================================
 
+
 class TestEndToEndPipeline:
     """Verify complete lifecycle from external info to comparison."""
 
@@ -401,12 +386,8 @@ class TestEndToEndPipeline:
 
         # 1. S23 Result
         src = _make_source(name="Wiki Source", url="https://wiki.org")
-        item1 = ExternalInformationItem(
-            content="Solar output is 100W", source=src
-        )
-        item2 = ExternalInformationItem(
-            content="Wind output is 150W", source=src
-        )
+        item1 = ExternalInformationItem(content="Solar output is 100W", source=src)
+        item2 = ExternalInformationItem(content="Wind output is 150W", source=src)
         s23_res = ExternalInformationResult(
             status=RetrievalStatus.SUCCESS,
             items=[item1, item2],
@@ -424,18 +405,14 @@ class TestEndToEndPipeline:
         # 3. S25 Synthesize two findings
         synthesizer = EvidenceSynthesizer(evidence_service=ev_service)
         # Record relation for e1
-        ev_service.record_relation(
-            e1_id, e2_id, RelationType.SUPPORTS, "Both are renewable"
-        )
+        ev_service.record_relation(e1_id, e2_id, RelationType.SUPPORTS, "Both are renewable")
 
         f1 = synthesizer.synthesize([e1_id, e2_id], "Solar energy output")
         f2 = synthesizer.synthesize([e2_id], "Wind energy output")
 
         # 4. S26 Compare findings
         comp_service = ComparisonService(evidence_service=ev_service)
-        comp_result = comp_service.compare_findings(
-            [f1, f2], title="Solar vs Wind findings"
-        )
+        comp_result = comp_service.compare_findings([f1, f2], title="Solar vs Wind findings")
 
         assert comp_result.state == ComparisonState.CONCLUSIVE
         assert len(comp_result.evaluations) == 3

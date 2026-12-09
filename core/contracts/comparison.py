@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S26: Comparison Contracts.
 
 Defines the comparative intelligence boundary. Represents structured
@@ -42,8 +42,8 @@ class ComparisonRelationship(str, Enum):
     EQUIVALENT = "equivalent"
     SIMILAR = "similar"
     DIFFERENT = "different"
-    SUPERIOR = "superior"        # Subject A favored over B on evidence or metric
-    INFERIOR = "inferior"        # Subject A disfavored compared to B
+    SUPERIOR = "superior"  # Subject A favored over B on evidence or metric
+    INFERIOR = "inferior"  # Subject A disfavored compared to B
     CONTRADICTORY = "contradictory"
     COMPLEMENTARY = "complementary"
     INCOMPARABLE = "incomparable"

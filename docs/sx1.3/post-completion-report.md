@@ -97,7 +97,7 @@ The Sx1.1 orchestrator sanitization logic in `core/orchestration/orchestrator.py
 ```python
 # BEFORE Sx1.3
 if isinstance(actor_data, ActorIdentity):
-    actor = actor_data                # ← No validation
+    actor = actor_data  # ← No validation
 elif isinstance(actor_data, dict):
     # Dict actors were sanitized:
     # - SYSTEM claim downgraded to USER
@@ -116,7 +116,7 @@ meta["initiating_actor"] = {
     "actor_id": actor.actor_id,
     "actor_type": actor.actor_type.value,
     "trust_level": actor.trust_level,  # ← Preserved as-is
-    "metadata": actor.metadata,        # ← Preserved as-is
+    "metadata": actor.metadata,  # ← Preserved as-is
 }
 ```
 
@@ -249,9 +249,7 @@ from types import MappingProxyType
 
 _dispatch = getattr(copy, "_deepcopy_dispatch", None)
 if _dispatch is not None and MappingProxyType not in _dispatch:
-    _dispatch[MappingProxyType] = lambda x, memo: MappingProxyType(
-        copy.deepcopy(dict(x), memo)
-    )
+    _dispatch[MappingProxyType] = lambda x, memo: MappingProxyType(copy.deepcopy(dict(x), memo))
 ```
 
 Python's standard `copy` module has no built-in handler for `MappingProxyType`. Without this registration, `copy.deepcopy()` on any object containing `MappingProxyType` raises `TypeError: cannot pickle 'mappingproxy' object`. This registration teaches the standard library how to handle the immutable type.
@@ -329,6 +327,7 @@ Added `MappingProxyType` handling to the JSON serializer:
 ```python
 def _json_default(obj: Any) -> Any:
     from types import MappingProxyType
+
     if isinstance(obj, MappingProxyType):
         return dict(obj)
     # ... existing handlers

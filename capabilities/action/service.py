@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S29: Action Service Facade.
 
 Primary service interface for the Action subsystem. Coordinates
@@ -48,4 +48,3 @@ class ActionService:
             request=request,
             actor=actor or SYSTEM_ACTOR,
         )
-

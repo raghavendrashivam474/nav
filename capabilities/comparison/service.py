@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S26: Comparison Service Facade.
 
 Primary service interface for the Comparison subsystem. Connects

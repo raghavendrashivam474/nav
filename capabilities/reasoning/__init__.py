@@ -1,4 +1,4 @@
-﻿"""
+"""
 NAV v2 — S27: Reasoning Subsystem.
 
 Provides explicit, inspectable, and traceable structured reasoning over

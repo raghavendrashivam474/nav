@@ -22,9 +22,7 @@ from typing import Any
 # Ensure copy.deepcopy works transparently with MappingProxyType across NAV
 _dispatch = getattr(copy, "_deepcopy_dispatch", None)
 if _dispatch is not None and MappingProxyType not in _dispatch:
-    _dispatch[MappingProxyType] = lambda x, memo: MappingProxyType(
-        copy.deepcopy(dict(x), memo)
-    )
+    _dispatch[MappingProxyType] = lambda x, memo: MappingProxyType(copy.deepcopy(dict(x), memo))
 
 # ---------------------------------------------------------------------------
 # Identity
