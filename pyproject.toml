@@ -12,6 +12,9 @@ dependencies = [
     "httpx>=0.27.0",
     "ddgs>=9.0.0",
     "pypdf>=4.0.0",
+    "fastapi>=0.110.0",
+    "uvicorn>=0.29.0",
+    "pydantic>=2.6.0",
 ]
 
 [project.optional-dependencies]
@@ -19,16 +22,17 @@ dev = [
     "ruff>=0.4.0",
     "mypy>=1.10.0",
     "pytest>=8.0.0",
+    "pytest-asyncio>=0.23.0",
 ]
 voice = [
     "sounddevice>=0.4.6",
     "numpy>=1.24",
     "faster-whisper>=1.0.0",
-    "pyttsx3>=2.90",
+    "pytttx3>=2.90",
 ]
 
 [tool.setuptools.packages.find]
-include = ["core*", "capabilities*", "ai*", "interfaces*", "security*"]
+include = ["core*", "capabilities*", "ai*", "interfaces*", "security*", "api*", "runtime*"]
 
 [tool.ruff]
 target-version = "py310"
@@ -63,6 +67,8 @@ module = [
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_mode = "auto"
 markers = [
     "live: live network tests (excluded by default)",
 ]
