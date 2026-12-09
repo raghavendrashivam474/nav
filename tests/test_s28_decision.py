@@ -393,6 +393,41 @@ class TestDecisionEngineModelAssisted:
         assert result.state == DecisionState.DECIDED
         assert result.selected_alternative_id == "a"
 
+    def test_model_gateway_returns_none_or_empty_falls_back(self) -> None:
+        """When the gateway returns empty/whitespace content, safely fallback."""
+        gateway = _StaticGateway("   ")
+        engine = DecisionEngine(gateway=gateway)
+        inp = DecisionInput(
+            question="Which plan?",
+            objective="Cost-effective",
+            alternatives=(
+                DecisionAlternative("a", "Plan A"),
+                DecisionAlternative("b", "Plan B"),
+            ),
+        )
+        result = engine.decide(inp)
+        assert result.state == DecisionState.CONTESTED
+        assert result.selected_alternative_id is None
+        assert "empty or invalid response" in result.rationale
+
+    def test_model_json_returning_non_dict_structure_falls_back(self) -> None:
+        """When the model returns valid JSON that is a list/scalar rather than a dict."""
+        # Non-dict JSON (array)
+        gateway = _StaticGateway('["unexpected", "array", "format"]')
+        engine = DecisionEngine(gateway=gateway)
+        inp = DecisionInput(
+            question="Which path?",
+            objective="Resilient",
+            alternatives=(
+                DecisionAlternative("p1", "Path 1"),
+                DecisionAlternative("p2", "Path 2"),
+            ),
+        )
+        result = engine.decide(inp)
+        assert result.state == DecisionState.CONTESTED
+        assert result.selected_alternative_id is None
+        assert "Fallback triggered" in result.rationale
+
 
 # ---------------------------------------------------------------------------
 # 4. Service Tests
@@ -513,3 +548,4 @@ class TestDecisionCapability:
         resp = self.capability.invoke(req)
         assert resp.success is False
         assert "Unknown decision action" in resp.error
+

@@ -201,6 +201,14 @@ class DecisionEngine:
             "Please analyze and select the optimal alternative according to the objective."
         )
 
+        if self._gateway is None:
+            return self._fallback_undecided(
+                decision_id,
+                decision_input,
+                deterministic_evals,
+                "AI Gateway is not available for semantic evaluation.",
+            )
+
         try:
             req = AIRequest(
                 messages=[
@@ -210,6 +218,13 @@ class DecisionEngine:
                 temperature=0.1,
             )
             response = self._gateway.generate(req)
+            if response is None or not getattr(response, "content", None) or not response.content.strip():
+                return self._fallback_undecided(
+                    decision_id,
+                    decision_input,
+                    deterministic_evals,
+                    "AI Gateway returned an empty or invalid response.",
+                )
             parsed = self._clean_and_parse_json(response.content)
 
             raw_state = parsed.get("state", "inconclusive").lower()
@@ -312,7 +327,16 @@ class DecisionEngine:
                 content = match.group(1).strip()
 
         try:
-            return json.loads(content)
+            parsed: Any = json.loads(content)
         except json.JSONDecodeError as exc:
             logger.warning("Failed to parse JSON directly: %s", exc)
-            raise ValueError(f"Invalid JSON response from decision model: {exc!s}")
+            raise ValueError(f"Invalid JSON response from decision model: {exc!s}") from exc
+
+        if not isinstance(parsed, dict):
+            raise ValueError(
+                f"Expected JSON object (dict) from decision model, got {type(parsed).__name__}"
+            )
+
+        result: dict[str, Any] = {str(k): v for k, v in parsed.items()}
+        return result
+
