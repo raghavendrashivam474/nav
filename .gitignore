@@ -37,3 +37,6 @@ security/*
 # Frontend
 ui/node_modules/
 ui/dist/
+
+# Tauri / Cargo
+src-tauri/target/
