@@ -17,6 +17,7 @@ from core.contracts.ai import AIGateway
 from core.device.service import DeviceService
 from core.device.sqlite_device_repo import SQLiteDeviceRepository
 from core.ledger.sqlite_ledger_repo import SQLiteLedgerRepository
+from core.orchestration.adaptive_router import AdaptiveExecutionRouter
 from core.orchestration.orchestrator import Orchestrator
 from core.security.service import SecurityService
 from interfaces.interaction.interaction_layer import InteractionLayer
@@ -66,19 +67,25 @@ class ApplicationContainer:
         )
         self.registry.register(self.cognition_capability)
 
-        # 8. Core Orchestrator
+        # 8. Adaptive Execution Router (ADR-0028)
+        self.execution_router = AdaptiveExecutionRouter(
+            security_service=self.security_service,
+            core_node_id="nav_core",
+        )
+
+        # 9. Core Orchestrator
         self.orchestrator = Orchestrator(
             registry=self.registry,
             security_service=self.security_service,
         )
 
-        # 9. Interaction Boundary Layer
+        # 10. Interaction Boundary Layer
         self.interaction_layer = InteractionLayer(orchestrator=self.orchestrator)
 
-        # 10. Durable Conversation Ledger (ADR-0027)
+        # 11. Durable Conversation Ledger (ADR-0027)
         self.ledger_repo = SQLiteLedgerRepository(db_path=ledger_db_path)
 
-        # 11. Session Lifecycle Manager with ledger hydration
+        # 12. Session Lifecycle Manager with ledger hydration
         self.session_manager = SessionManager(
             ledger_repo=self.ledger_repo,
             interaction_layer_factory=self.create_interaction_layer_for_session,
