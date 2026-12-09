@@ -10,6 +10,7 @@ from capabilities.memory.service import MemoryService
 from capabilities.memory.sqlite_repo import SQLiteMemoryRepository
 from core.capabilities.registry import CapabilityRegistry
 from core.context.default_manager import DefaultContextManager
+from core.contracts.ai import AIGateway
 from core.orchestration.orchestrator import Orchestrator
 from core.security.service import SecurityService
 from interfaces.interaction.interaction_layer import InteractionLayer
@@ -34,7 +35,7 @@ class ApplicationContainer:
         self.memory_service = MemoryService(repository=self.memory_repo)
 
         # 3. AI Gateway
-        self.ai_gateway = DefaultAIGateway() if init_ai else None
+        self.ai_gateway: AIGateway | None = DefaultAIGateway() if init_ai else None
 
         # 4. Capability Registry
         self.registry = CapabilityRegistry()

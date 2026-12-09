@@ -1,5 +1,4 @@
 """Conversation message exchange schemas."""
-
 from __future__ import annotations
 
 from datetime import datetime
@@ -23,3 +22,11 @@ class MessageResponse(BaseModel):
     role: Literal["user", "assistant", "system"]
     content: str
     created_at: datetime
+
+
+class MessageListResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    messages: list[MessageResponse]
+    total: int

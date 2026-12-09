@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from api.middleware.security import SecurityBoundaryMiddleware
+from api.routes.conversation import router as conversation_router
 from api.routes.health import router as health_router
 from api.routes.sessions import router as sessions_router
 from runtime.application_container import ApplicationContainer
@@ -15,11 +16,9 @@ from runtime.application_container import ApplicationContainer
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    # Ensure container is initialized on startup
     if not hasattr(app.state, "container") or app.state.container is None:
         app.state.container = ApplicationContainer()
     yield
-    # Teardown logic if needed on shutdown
 
 
 def create_app(container: ApplicationContainer | None = None) -> FastAPI:
@@ -31,10 +30,9 @@ def create_app(container: ApplicationContainer | None = None) -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Initialize app state container eagerly for TestClient synchronous access
     app.state.container = container or ApplicationContainer()
 
-    # 1. Deterministic Security Boundary Middleware (enforces extra=forbid and strips internal keys)
+    # 1. Deterministic Security Boundary Middleware
     app.add_middleware(SecurityBoundaryMiddleware)
 
     # 2. CORS Middleware with restricted origins
@@ -49,5 +47,6 @@ def create_app(container: ApplicationContainer | None = None) -> FastAPI:
     # 3. Mount Routers
     app.include_router(health_router)
     app.include_router(sessions_router, prefix="/api/v1")
+    app.include_router(conversation_router, prefix="/api/v1")
 
     return app
