@@ -20,6 +20,8 @@ from core.ledger.sqlite_ledger_repo import SQLiteLedgerRepository
 from core.orchestration.adaptive_router import AdaptiveExecutionRouter
 from core.orchestration.orchestrator import Orchestrator
 from core.security.service import SecurityService
+from core.sync.service import SyncService
+from core.sync.sqlite_sync_repo import SQLiteSyncRepository
 from interfaces.interaction.interaction_layer import InteractionLayer
 from runtime.session_manager import SessionManager
 
@@ -33,6 +35,7 @@ class ApplicationContainer:
         context_db_path: str | Path = "data/nav_context.db",
         device_db_path: str | Path = "data/nav_devices.db",
         ledger_db_path: str | Path = "data/nav_ledger.db",
+        sync_db_path: str | Path = "data/nav_sync.db",
         init_ai: bool = True,
     ) -> None:
         # 1. Security Plane
@@ -89,6 +92,16 @@ class ApplicationContainer:
         self.session_manager = SessionManager(
             ledger_repo=self.ledger_repo,
             interaction_layer_factory=self.create_interaction_layer_for_session,
+        )
+
+        # 13. Synchronization Subsystem (ADR-0029)
+        self.sync_repo = SQLiteSyncRepository(db_path=sync_db_path)
+        self.sync_service = SyncService(
+            sync_repo=self.sync_repo,
+            ledger_repo=self.ledger_repo,
+            context_store=self.context_store,
+            memory_service=self.memory_service,
+            device_service=self.device_service,
         )
 
     def create_interaction_layer_for_session(self) -> InteractionLayer:
