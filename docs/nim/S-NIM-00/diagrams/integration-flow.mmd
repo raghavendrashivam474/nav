@@ -1,0 +1,63 @@
+﻿sequenceDiagram
+    autonumber
+    actor User as User
+    participant UI as Manifestation UI (Tauri / Web)
+    participant API as API Gateway (FastAPI)
+    participant Sec as SecurityService (Sx1)
+    participant Int as InteractionLayer
+    participant Ctx as ContextManager (S12)
+    participant Mem as MemoryIntegrator (S14)
+    participant Cog as CognitionCapability
+    participant AI as AIGateway (Ollama Stream)
+    participant TTS as Neural TTS Provider
+
+    User->>UI: Speaks utterance or submits prompt
+    activate UI
+    UI->>API: POST /api/v1/interact/stream (Prompt + SessionID)
+    activate API
+    API->>Sec: Validate Token & Strip reserved "_" params
+    Sec-->>API: Validated Actor Context (User, trust=0)
+    
+    API->>Int: process_input(InteractionInput)
+    activate Int
+    Int->>Int: Set session.is_thinking = True
+    Int-->>API: Emit PresenceFrame(state=THINKING)
+    API-->>UI: SSE: event: presence_state (THINKING)
+
+    Int->>Ctx: get_context(session_id, user_id)
+    Ctx-->>Int: NavContext (PersonalContext: Projects, Goals)
+
+    Int->>Mem: build_snapshot(nav_context, prompt)
+    Mem-->>Int: ContextualSnapshot (Ranked active memories)
+
+    Int->>Cog: invoke(Request with snapshot + history)
+    activate Cog
+    Cog->>AI: generate_stream(system_prompt, context, prompt)
+    activate AI
+
+    loop Token Streaming & Sentence Buffering
+        AI-->>Cog: Yield token chunk
+        Cog-->>API: Yield token chunk
+        API-->>UI: SSE: event: token_chunk (delta)
+        UI-->>User: Streaming text in chat UI
+        
+        opt Sentence Boundary Reached (". ", "? ", "\n")
+            Cog->>TTS: synthesize(sentence_text)
+            TTS-->>API: AudioOutput (WAV buffer)
+            API-->>UI: WS / SSE: audio_chunk
+            UI-->>User: Speaks sentence via Web Audio API
+        end
+    end
+
+    AI-->>Cog: Stream complete (Finish reason: stop)
+    deactivate AI
+    Cog-->>Int: Response(reply, updated_state)
+    deactivate Cog
+
+    Int->>Ctx: update_conversation_context(conversation_id)
+    Int->>Int: Set session.is_thinking = False, is_responding = False
+    Int-->>API: Emit PresenceFrame(state=IDLE)
+    API-->>UI: SSE: event: presence_state (IDLE)
+    deactivate Int
+    deactivate API
+    deactivate UI

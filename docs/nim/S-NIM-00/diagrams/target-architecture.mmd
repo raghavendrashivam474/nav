@@ -1,0 +1,78 @@
+﻿graph TB
+    subgraph Clients["MANIFESTATION SURFACES (Zero Execution Authority)"]
+        UI_Desktop["Tauri v2 Desktop App<br/>(Win / macOS / Linux)"]
+        UI_Web["Web / Mobile PWA<br/>(React + Tailwind + Lucide)"]
+        UI_Audio["Web Audio API<br/>(Mic + VAD + Stream Player)"]
+        UI_Presence["Presence Renderer<br/>(Reactive State Orb / Lottie)"]
+    end
+
+    subgraph Boundary["API & NETWORK TRUST BOUNDARY (FastAPI + Uvicorn)"]
+        API_Auth["Session Auth & CORS Guard<br/>(Bearer Token + Strip '_' keys)"]
+        API_HTTP["REST Endpoints<br/>(/api/v1/interact, /context, /control)"]
+        API_SSE["SSE Token Stream<br/>(/api/v1/interact/stream)"]
+        API_WS["Realtime Voice WS<br/>(/api/v1/voice/realtime)"]
+    end
+
+    subgraph CoreEngine["NAV CORE RUNTIME ENGINE (Python 3.12)"]
+        Interaction["InteractionLayer (S19)<br/>(Session, State Machine, Work Control)"]
+        ContextMgr["ContextManager (S11/S12)<br/>(User, Session, Personal Context)"]
+        MemIntegrator["MemoryContextIntegrator (S14)<br/>(Relevance Query & Multi-factor Ranking)"]
+        Security["SecurityService (S20/Sx1)<br/>(Deterministic Policy Engine + Fail-Closed)"]
+        Orchestrator["Orchestrator (Core Spine)<br/>(Capability Dispatch + Security Gate)"]
+        Registry["CapabilityRegistry<br/>(Thread-Safe Capability Lookup)"]
+    end
+
+    subgraph Capabilities["CAPABILITY FOUNDATION (S1-S30)"]
+        Cognition["CognitionCapability (S3)<br/>(Streaming Prompt Assembly + Persona)"]
+        Research["ResearchPipeline (S7/S10)<br/>(Discovery -> Fetch -> Extract -> Synthesize)"]
+        MemoryCap["MemoryCapability (S6/S13)<br/>(Typed Semantics, Supersede, Lifecycle)"]
+        CognitiveSpine["Cognitive Capabilities (S26-S30)<br/>(Comparison, Reasoning, Decision, Action, Observation)"]
+        VoiceSTT["WhisperSTT (S4/S19)<br/>(faster-whisper 16kHz Mono)"]
+        VoiceTTS["Neural/Piper TTS (S4/S19)<br/>(Sentence-Chunked Audio Buffer)"]
+    end
+
+    subgraph AI["AI MODEL PLANE"]
+        AIGateway["AIGateway (S3)<br/>(Async Stream + Sync Generate)"]
+        OllamaProvider["OllamaProvider (Local LLM)<br/>(qwen2.5:7b / llama3 / mistral)"]
+        CloudProvider["CloudProvider (Fallback)<br/>(OpenAI / Anthropic Compatible)"]
+    end
+
+    subgraph Persistence["PERSISTENCE LAYER (Local SQLite)"]
+        DB_Mem[("nav_memory.db<br/>(Memories & Semantics)")]
+        DB_Context[("nav_context.db<br/>(Projects, Goals, Sessions)")]
+        DB_Research[("nav_investigations.db<br/>(Evidence & Synthesis)")]
+    end
+
+    UI_Desktop --> API_Auth
+    UI_Web --> API_Auth
+    UI_Audio <--> API_WS
+    UI_Presence <--> API_SSE
+
+    API_Auth --> API_HTTP
+    API_Auth --> API_SSE
+    API_Auth --> API_WS
+
+    API_HTTP --> Interaction
+    API_SSE --> Interaction
+    API_WS --> VoiceSTT
+    API_WS <--> VoiceTTS
+
+    Interaction --> ContextMgr
+    Interaction --> Orchestrator
+    ContextMgr --> MemIntegrator
+    MemIntegrator --> MemoryCap
+
+    Orchestrator --> Security
+    Security --> Registry
+    Registry --> Cognition
+    Registry --> Research
+    Registry --> MemoryCap
+    Registry --> CognitiveSpine
+
+    Cognition --> AIGateway
+    AIGateway --> OllamaProvider
+    AIGateway --> CloudProvider
+
+    MemoryCap --> DB_Mem
+    ContextMgr --> DB_Context
+    Research --> DB_Research
