@@ -35,7 +35,7 @@ class TestCognitionCapability(TestCase):
     def test_metadata(self) -> None:
         cap = CognitionCapability()
         self.assertEqual(cap.name, "cognition")
-        self.assertEqual(cap.version, "0.2.0")
+        self.assertEqual(cap.version, "0.3.0")
         self.assertTrue(len(cap.description) > 0)
 
     def test_ai_response_with_gateway(self) -> None:

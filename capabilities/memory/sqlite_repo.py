@@ -48,7 +48,7 @@ class SQLiteMemoryRepository(MemoryRepository):
     def initialize(self) -> None:
         """Create the database file and schema if they don't exist."""
         self._db_path.parent.mkdir(parents=True, exist_ok=True)
-        self._conn = sqlite3.connect(str(self._db_path))
+        self._conn = sqlite3.connect(str(self._db_path), check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute(
             """

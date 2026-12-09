@@ -13,6 +13,7 @@ from api.dependencies import get_container
 from api.middleware.authentication import get_current_user_token
 from api.schemas.conversation import MessageListResponse, MessageRequest, MessageResponse
 from core.contracts.ai import AIMessage, AIRequest
+from core.contracts.capability import Request
 from runtime.application_container import ApplicationContainer
 
 router = APIRouter(prefix="/sessions", tags=["conversation"])
@@ -35,13 +36,38 @@ async def send_message(
             detail=f"Session '{session_id}' not found",
         )
 
-    # 1. Add user turn to conversation buffer
+    # 1. Update session & conversation context in context manager
+    container.context_manager.update_conversation_context(conversation_id=session_id)
+
+    # 2. Check explicit memory commands (remember / forget)
+    memory_response = None
+    if container.cognition_capability._memory is not None:
+        cog_req = Request(
+            request_id=f"req_{uuid.uuid4().hex[:12]}",
+            payload={"prompt": body.text, "user_id": sess.user_id, "session_id": session_id},
+        )
+        memory_response = container.cognition_capability._handle_memory(cog_req, body.text)
+
+    # 3. Enrich prompt using Cognition context integration
+    enriched_input = container.cognition_capability.enrich_prompt_with_context(
+        prompt=body.text,
+        user_id=sess.user_id,
+        session_id=session_id,
+    )
+
+    # 3. Add user turn to conversation buffer
     sess.buffer.add_turn(role="user", content=body.text)
     container.session_manager.touch_session(session_id)
 
-    # 2. Build multi-turn context messages for AI Gateway
+    # 4. Build multi-turn context messages for AI Gateway
     turns = sess.buffer.get_turns()
-    ai_messages = [AIMessage(role=t.role, content=t.content) for t in turns]
+    ai_messages: list[AIMessage] = []
+    # If enriched content differs from raw input, prepend system/context message
+    if enriched_input != body.text:
+        context_prefix = enriched_input.replace(f"\n\n[User Utterance]\n{body.text}", "").strip()
+        ai_messages.append(AIMessage(role="system", content=context_prefix))
+
+    ai_messages.extend([AIMessage(role=t.role, content=t.content) for t in turns])
     ai_req = AIRequest(messages=ai_messages)
 
     if body.stream:
@@ -61,7 +87,6 @@ async def send_message(
                         data_payload = json.dumps({"token": token, "done": False})
                         yield f"event: token\ndata: {data_payload}\n\n"
                 else:
-                    # Echo fallback if no AI gateway injected
                     echo_reply = f"NAV: {body.text}"
                     full_content_chunks.append(echo_reply)
                     echo_payload = json.dumps({"token": echo_reply, "done": False})
@@ -100,7 +125,9 @@ async def send_message(
 
     # Synchronous Mode
     reply_text = ""
-    if container.ai_gateway is not None:
+    if memory_response is not None:
+        reply_text = str(memory_response.data.get("reply", ""))
+    elif container.ai_gateway is not None:
         ai_resp = container.ai_gateway.generate(ai_req)
         reply_text = ai_resp.content
     else:

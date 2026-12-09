@@ -1,16 +1,14 @@
 """Default ContextManager implementation — S12.
 
 Concrete implementation of the ContextManager contract using an
-in-memory ContextStore.  Personal-context management is provided as
-concrete methods beyond the abstract contract so that the S11 ABC
-remains unchanged.
+in-memory ContextStore or persistent SQLiteContextStore.
 """
-
 from __future__ import annotations
 
 from typing import Any
 
 from core.context.context_manager import ContextManager
+from core.context.sqlite_store import SQLiteContextStore
 from core.context.store import ContextStore
 from core.contracts.context import (
     Commitment,
@@ -26,13 +24,13 @@ from core.contracts.context import (
 
 
 class DefaultContextManager(ContextManager):
-    """In-memory ContextManager for NAV v1.2."""
+    """ContextManager for NAV supporting memory and persistent storage."""
 
-    def __init__(self, store: ContextStore | None = None) -> None:
-        self._store = store or ContextStore()
+    def __init__(self, store: ContextStore | SQLiteContextStore | None = None) -> None:
+        self._store: ContextStore | SQLiteContextStore = store or ContextStore()
 
     @property
-    def store(self) -> ContextStore:
+    def store(self) -> ContextStore | SQLiteContextStore:
         """Expose the underlying store for advanced use cases."""
         return self._store
 
