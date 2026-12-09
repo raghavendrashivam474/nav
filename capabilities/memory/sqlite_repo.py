@@ -1,4 +1,4 @@
-"""SQLite-backed MemoryRepository.
+﻿"""SQLite-backed MemoryRepository.
 
 Uses only the Python standard-library `sqlite3` module.
 No ORM, no external dependencies.
@@ -249,3 +249,9 @@ class SQLiteMemoryRepository(MemoryRepository):
         cursor = conn.execute("DELETE FROM memories WHERE key = ?", (key,))
         conn.commit()
         return cursor.rowcount > 0
+
+    def close(self) -> None:
+        """Close SQLite database connection cleanly."""
+        if self._conn is not None:
+            self._conn.close()
+            self._conn = None

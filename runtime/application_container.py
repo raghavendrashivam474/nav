@@ -1,4 +1,5 @@
 """Runtime application container wiring NAV core services and capabilities."""
+
 from __future__ import annotations
 
 from pathlib import Path
@@ -13,8 +14,14 @@ from core.context.default_manager import DefaultContextManager
 from core.context.integration import MemoryContextIntegrator
 from core.context.sqlite_store import SQLiteContextStore
 from core.contracts.ai import AIGateway
+from core.device.service import DeviceService
+from core.device.sqlite_device_repo import SQLiteDeviceRepository
+from core.ledger.sqlite_ledger_repo import SQLiteLedgerRepository
+from core.orchestration.adaptive_router import AdaptiveExecutionRouter
 from core.orchestration.orchestrator import Orchestrator
 from core.security.service import SecurityService
+from core.sync.service import SyncService
+from core.sync.sqlite_sync_repo import SQLiteSyncRepository
 from interfaces.interaction.interaction_layer import InteractionLayer
 from runtime.session_manager import SessionManager
 
@@ -26,27 +33,34 @@ class ApplicationContainer:
         self,
         db_path: str | Path = "data/nav_memory.db",
         context_db_path: str | Path = "data/nav_context.db",
+        device_db_path: str | Path = "data/nav_devices.db",
+        ledger_db_path: str | Path = "data/nav_ledger.db",
+        sync_db_path: str | Path = "data/nav_sync.db",
         init_ai: bool = True,
     ) -> None:
         # 1. Security Plane
         self.security_service = SecurityService()
 
-        # 2. Context Subsystem with persistent SQLite backing
+        # 2. Device Identity & Management Subsystem (ADR-0026)
+        self.device_repo = SQLiteDeviceRepository(db_path=device_db_path)
+        self.device_service = DeviceService(repository=self.device_repo)
+
+        # 3. Context Subsystem with persistent SQLite backing
         self.context_store = SQLiteContextStore(db_path=context_db_path)
         self.context_manager = DefaultContextManager(store=self.context_store)
 
-        # 3. Memory Subsystem with persistent SQLite backing
+        # 4. Memory Subsystem with persistent SQLite backing
         self.memory_repo = SQLiteMemoryRepository(db_path=db_path)
         self.memory_repo.initialize()
         self.memory_service = MemoryService(repository=self.memory_repo)
 
-        # 4. Context-Memory Integrator
+        # 5. Context-Memory Integrator
         self.context_integrator = MemoryContextIntegrator(memory=self.memory_service)
 
-        # 5. AI Gateway
+        # 6. AI Gateway
         self.ai_gateway: AIGateway | None = DefaultAIGateway() if init_ai else None
 
-        # 6. Capability Registry & Cognition with wired context and memory
+        # 7. Capability Registry & Cognition with wired context and memory
         self.registry = CapabilityRegistry()
         self.cognition_capability = CognitionCapability(
             gateway=self.ai_gateway,
@@ -56,20 +70,42 @@ class ApplicationContainer:
         )
         self.registry.register(self.cognition_capability)
 
-        # 7. Core Orchestrator
+        # 8. Adaptive Execution Router (ADR-0028)
+        self.execution_router = AdaptiveExecutionRouter(
+            security_service=self.security_service,
+            core_node_id="nav_core",
+        )
+
+        # 9. Core Orchestrator
         self.orchestrator = Orchestrator(
             registry=self.registry,
             security_service=self.security_service,
         )
 
-        # 8. Interaction Boundary Layer
+        # 10. Interaction Boundary Layer
         self.interaction_layer = InteractionLayer(orchestrator=self.orchestrator)
 
-        # 9. Session Lifecycle Manager
-        self.session_manager = SessionManager()
+        # 11. Durable Conversation Ledger (ADR-0027)
+        self.ledger_repo = SQLiteLedgerRepository(db_path=ledger_db_path)
+
+        # 12. Session Lifecycle Manager with ledger hydration
+        self.session_manager = SessionManager(
+            ledger_repo=self.ledger_repo,
+            interaction_layer_factory=self.create_interaction_layer_for_session,
+        )
+
+        # 13. Synchronization Subsystem (ADR-0029)
+        self.sync_repo = SQLiteSyncRepository(db_path=sync_db_path)
+        self.sync_service = SyncService(
+            sync_repo=self.sync_repo,
+            ledger_repo=self.ledger_repo,
+            context_store=self.context_store,
+            memory_service=self.memory_service,
+            device_service=self.device_service,
+        )
 
     def create_interaction_layer_for_session(self) -> InteractionLayer:
-        """Create an isolated InteractionLayer instance for a new session."""
+        """Create an isolated InteractionLayer instance for a session."""
         return InteractionLayer(orchestrator=self.orchestrator)
 
     def health_status(self) -> dict[str, Any]:
@@ -80,4 +116,5 @@ class ApplicationContainer:
             "capabilities": self.registry.list_capabilities(),
             "security_service": "active",
             "active_sessions": len(self.session_manager.list_sessions()),
+            "registered_devices": len(self.device_service.list_devices()),
         }

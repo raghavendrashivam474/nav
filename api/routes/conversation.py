@@ -1,4 +1,5 @@
-"""Conversation message exchange and SSE streaming endpoints."""
+"""Conversation message exchange and SSE streaming with durable ledger persistence (ADR-0027)."""
+
 from __future__ import annotations
 
 import json
@@ -10,10 +11,12 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.responses import StreamingResponse
 
 from api.dependencies import get_container
-from api.middleware.authentication import get_current_user_token
+from api.middleware.authentication import get_current_principal
 from api.schemas.conversation import MessageListResponse, MessageRequest, MessageResponse
 from core.contracts.ai import AIMessage, AIRequest
 from core.contracts.capability import Request
+from core.contracts.device import AuthenticatedPrincipal
+from core.contracts.ledger import TurnRecord, TurnStatus
 from runtime.application_container import ApplicationContainer
 
 router = APIRouter(prefix="/sessions", tags=["conversation"])
@@ -21,12 +24,12 @@ router = APIRouter(prefix="/sessions", tags=["conversation"])
 
 @router.post(
     "/{session_id}/messages",
-    dependencies=[Depends(get_current_user_token)],
     response_model=MessageResponse,
 )
 async def send_message(
     session_id: str,
     body: MessageRequest,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
     container: ApplicationContainer = Depends(get_container),
 ) -> MessageResponse | StreamingResponse:
     sess = container.session_manager.get_session(session_id)
@@ -55,18 +58,29 @@ async def send_message(
         session_id=session_id,
     )
 
-    # 3. Add user turn to conversation buffer
-    sess.buffer.add_turn(role="user", content=body.text)
+    # 4. Add user turn to sliding-window buffer and durable ledger
+    user_turn = sess.buffer.add_turn(role="user", content=body.text)
+    user_turn_time = datetime.fromisoformat(user_turn.created_at)
+
+    container.ledger_repo.append_turn(
+        TurnRecord(
+            turn_id=user_turn.turn_id,
+            session_id=session_id,
+            role="user",
+            content=body.text,
+            created_at=user_turn_time,
+            device_id=principal.device_id,
+            status=TurnStatus.COMPLETED,
+        )
+    )
     container.session_manager.touch_session(session_id)
 
-    # 4. Build multi-turn context messages for AI Gateway
+    # 5. Build multi-turn context messages for AI Gateway
     turns = sess.buffer.get_turns()
     ai_messages: list[AIMessage] = []
-    # If enriched content differs from raw input, prepend system/context message
     if enriched_input != body.text:
         context_prefix = enriched_input.replace(f"\n\n[User Utterance]\n{body.text}", "").strip()
         ai_messages.append(AIMessage(role="system", content=context_prefix))
-
     ai_messages.extend([AIMessage(role=t.role, content=t.content) for t in turns])
     ai_req = AIRequest(messages=ai_messages)
 
@@ -80,6 +94,7 @@ async def send_message(
             start_data = json.dumps({"message_id": assistant_msg_id, "session_id": session_id})
             yield f"event: start\ndata: {start_data}\n\n"
 
+            turn_status = TurnStatus.COMPLETED
             try:
                 if container.ai_gateway is not None:
                     async for token in container.ai_gateway.generate_stream(ai_req):
@@ -91,23 +106,38 @@ async def send_message(
                     full_content_chunks.append(echo_reply)
                     echo_payload = json.dumps({"token": echo_reply, "done": False})
                     yield f"event: token\ndata: {echo_payload}\n\n"
-
             except Exception as exc:
+                turn_status = TurnStatus.FAILED
                 err_data = json.dumps({"error": str(exc), "done": True})
                 yield f"event: error\ndata: {err_data}\n\n"
                 return
-
-            # Store completed assistant turn
-            complete_text = "".join(full_content_chunks)
-            sess.buffer.add_turn(role="assistant", content=complete_text)
-            container.session_manager.touch_session(session_id)
+            finally:
+                complete_text = "".join(full_content_chunks)
+                if complete_text:
+                    sess.buffer.add_turn(
+                        role="assistant",
+                        content=complete_text,
+                        turn_id=assistant_msg_id,
+                    )
+                    container.ledger_repo.append_turn(
+                        TurnRecord(
+                            turn_id=assistant_msg_id,
+                            session_id=session_id,
+                            role="assistant",
+                            content=complete_text,
+                            created_at=datetime.now(timezone.utc),
+                            device_id="nav_core",
+                            status=turn_status,
+                        )
+                    )
+                    container.session_manager.touch_session(session_id)
 
             # Done event
             done_payload = json.dumps(
                 {
                     "message_id": assistant_msg_id,
                     "session_id": session_id,
-                    "content": complete_text,
+                    "content": "".join(full_content_chunks),
                     "done": True,
                 }
             )
@@ -133,25 +163,38 @@ async def send_message(
     else:
         reply_text = f"NAV: {body.text}"
 
-    sess.buffer.add_turn(role="assistant", content=reply_text)
+    assistant_msg_id = f"msg_{uuid.uuid4().hex[:12]}"
+    now = datetime.now(timezone.utc)
+    sess.buffer.add_turn(role="assistant", content=reply_text, turn_id=assistant_msg_id)
+    container.ledger_repo.append_turn(
+        TurnRecord(
+            turn_id=assistant_msg_id,
+            session_id=session_id,
+            role="assistant",
+            content=reply_text,
+            created_at=now,
+            device_id="nav_core",
+            status=TurnStatus.COMPLETED,
+        )
+    )
     container.session_manager.touch_session(session_id)
 
     return MessageResponse(
-        message_id=f"msg_{uuid.uuid4().hex[:12]}",
+        message_id=assistant_msg_id,
         session_id=session_id,
         role="assistant",
         content=reply_text,
-        created_at=datetime.now(timezone.utc),
+        created_at=now,
     )
 
 
 @router.get(
     "/{session_id}/messages",
     response_model=MessageListResponse,
-    dependencies=[Depends(get_current_user_token)],
 )
 async def list_messages(
     session_id: str,
+    principal: AuthenticatedPrincipal = Depends(get_current_principal),
     container: ApplicationContainer = Depends(get_container),
 ) -> MessageListResponse:
     sess = container.session_manager.get_session(session_id)
@@ -161,17 +204,30 @@ async def list_messages(
             detail=f"Session '{session_id}' not found",
         )
 
-    turns = sess.buffer.get_turns()
-    messages = [
-        MessageResponse(
-            message_id=t.turn_id,
-            session_id=session_id,
-            role="user" if t.role == "user" else "assistant",
-            content=t.content,
-            created_at=datetime.fromisoformat(t.created_at),
-        )
-        for t in turns
-    ]
+    ledger_turns = container.ledger_repo.get_turns(session_id)
+    if ledger_turns:
+        messages = [
+            MessageResponse(
+                message_id=t.turn_id,
+                session_id=session_id,
+                role="user" if t.role == "user" else "assistant",
+                content=t.content,
+                created_at=t.created_at,
+            )
+            for t in ledger_turns
+        ]
+    else:
+        messages = [
+            MessageResponse(
+                message_id=t.turn_id,
+                session_id=session_id,
+                role="user" if t.role == "user" else "assistant",
+                content=t.content,
+                created_at=datetime.fromisoformat(t.created_at),
+            )
+            for t in sess.buffer.get_turns()
+        ]
+
     return MessageListResponse(
         session_id=session_id,
         messages=messages,
