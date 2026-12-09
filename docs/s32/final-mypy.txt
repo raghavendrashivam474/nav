@@ -1,0 +1,2 @@
+﻿pyproject.toml: note: unused section(s): module = ['faster_whisper.*', 'pyttsx3.*', 'sounddevice.*']
+Success: no issues found in 238 source files
