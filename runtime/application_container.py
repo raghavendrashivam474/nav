@@ -16,6 +16,7 @@ from core.context.sqlite_store import SQLiteContextStore
 from core.contracts.ai import AIGateway
 from core.device.service import DeviceService
 from core.device.sqlite_device_repo import SQLiteDeviceRepository
+from core.ledger.sqlite_ledger_repo import SQLiteLedgerRepository
 from core.orchestration.orchestrator import Orchestrator
 from core.security.service import SecurityService
 from interfaces.interaction.interaction_layer import InteractionLayer
@@ -30,12 +31,13 @@ class ApplicationContainer:
         db_path: str | Path = "data/nav_memory.db",
         context_db_path: str | Path = "data/nav_context.db",
         device_db_path: str | Path = "data/nav_devices.db",
+        ledger_db_path: str | Path = "data/nav_ledger.db",
         init_ai: bool = True,
     ) -> None:
         # 1. Security Plane
         self.security_service = SecurityService()
 
-        # 2. Device Identity & Management Subsystem
+        # 2. Device Identity & Management Subsystem (ADR-0026)
         self.device_repo = SQLiteDeviceRepository(db_path=device_db_path)
         self.device_service = DeviceService(repository=self.device_repo)
 
@@ -73,11 +75,17 @@ class ApplicationContainer:
         # 9. Interaction Boundary Layer
         self.interaction_layer = InteractionLayer(orchestrator=self.orchestrator)
 
-        # 10. Session Lifecycle Manager
-        self.session_manager = SessionManager()
+        # 10. Durable Conversation Ledger (ADR-0027)
+        self.ledger_repo = SQLiteLedgerRepository(db_path=ledger_db_path)
+
+        # 11. Session Lifecycle Manager with ledger hydration
+        self.session_manager = SessionManager(
+            ledger_repo=self.ledger_repo,
+            interaction_layer_factory=self.create_interaction_layer_for_session,
+        )
 
     def create_interaction_layer_for_session(self) -> InteractionLayer:
-        """Create an isolated InteractionLayer instance for a new session."""
+        """Create an isolated InteractionLayer instance for a session."""
         return InteractionLayer(orchestrator=self.orchestrator)
 
     def health_status(self) -> dict[str, Any]:

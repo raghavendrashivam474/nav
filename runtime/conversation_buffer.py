@@ -1,4 +1,5 @@
 """Conversation history buffer with sliding-window truncation and token budgeting."""
+
 from __future__ import annotations
 
 import uuid
@@ -11,9 +12,7 @@ class ChatTurn:
     turn_id: str
     role: str
     content: str
-    created_at: str = field(
-        default_factory=lambda: datetime.now(timezone.utc).isoformat()
-    )
+    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
 class ConversationBuffer:
@@ -40,12 +39,19 @@ class ConversationBuffer:
     def max_tokens(self) -> int:
         return self._max_tokens
 
-    def add_turn(self, role: str, content: str) -> ChatTurn:
+    def add_turn(
+        self,
+        role: str,
+        content: str,
+        turn_id: str | None = None,
+        created_at: str | None = None,
+    ) -> ChatTurn:
         """Add a turn and apply sliding-window constraints."""
         turn = ChatTurn(
-            turn_id=str(uuid.uuid4()),
+            turn_id=turn_id or str(uuid.uuid4()),
             role=role,
             content=content,
+            created_at=created_at or datetime.now(timezone.utc).isoformat(),
         )
         self._turns.append(turn)
         self._prune()
@@ -67,7 +73,6 @@ class ConversationBuffer:
     def _prune(self) -> None:
         """Ensure turn count and token count do not exceed limits."""
         if len(self._turns) > self._max_turns:
-            self._turns = self._turns[-self._max_turns:]
-
+            self._turns = self._turns[-self._max_turns :]
         while len(self._turns) > 1 and self.estimate_tokens() > self._max_tokens:
             self._turns.pop(0)
