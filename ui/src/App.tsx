@@ -1,19 +1,42 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import { HealthStatus, MessageTurn, SessionSummary } from './types/api';
-import { createSession, fetchHealth, fetchMessages, fetchSessions, streamMessage } from './services/api';
+﻿import React, { useState, useEffect, useCallback } from 'react';
+import { HealthStatus, MessageResponse, NodeStatus, SessionResponse } from './types/api';
+import {
+  createSession,
+  fetchHealth,
+  fetchMessages,
+  fetchSessions,
+  getNodeStatus,
+  streamMessage,
+} from './services/api';
 import { SessionSidebar } from './components/SessionSidebar';
 import { ChatArea } from './components/ChatArea';
 import { StatusIndicator } from './components/StatusIndicator';
+import { DeviceSettingsModal } from './components/DeviceSettingsModal';
 
 export const App: React.FC = () => {
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [healthError, setHealthError] = useState<string | null>(null);
-  const [sessions, setSessions] = useState<SessionSummary[]>([]);
+  const [nodeStatus, setNodeStatus] = useState<NodeStatus | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [sessions, setSessions] = useState<SessionResponse[]>([]);
   const [activeSessionId, setActiveSessionId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<MessageTurn[]>([]);
+  const [messages, setMessages] = useState<MessageResponse[]>([]);
   const [streamingToken, setStreamingToken] = useState<string | null>(null);
   const [isStreaming, setIsStreaming] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
+  const refreshNodeStatus = useCallback(async () => {
+    try {
+      const status = await getNodeStatus();
+      setNodeStatus(status);
+    } catch (err) {
+      console.warn('Could not read node status:', err);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshNodeStatus();
+  }, [refreshNodeStatus]);
 
   useEffect(() => {
     const check = async () => {
@@ -78,13 +101,14 @@ export const App: React.FC = () => {
   const handleSendMessage = async (text: string) => {
     if (!activeSessionId || isStreaming) return;
 
-    const userTurn: MessageTurn = {
+    const userTurn: MessageResponse = {
       message_id: `temp_usr_${Date.now()}`,
       session_id: activeSessionId,
       role: 'user',
       content: text,
       created_at: new Date().toISOString(),
     };
+
     setMessages((prev) => [...prev, userTurn]);
     setIsStreaming(true);
     setStreamingToken('');
@@ -99,7 +123,7 @@ export const App: React.FC = () => {
         setStreamingToken(accumulatedContent);
       },
       (finalContent) => {
-        const assistantTurn: MessageTurn = {
+        const assistantTurn: MessageResponse = {
           message_id: `msg_${Date.now()}`,
           session_id: activeSessionId,
           role: 'assistant',
@@ -130,7 +154,12 @@ export const App: React.FC = () => {
             Neural Autonomous Verification
           </span>
         </div>
-        <StatusIndicator health={health} error={healthError} />
+        <StatusIndicator
+          health={health}
+          error={healthError}
+          nodeStatus={nodeStatus}
+          onOpenSettings={() => setIsSettingsOpen(true)}
+        />
       </header>
 
       <div className="flex flex-1 overflow-hidden">
@@ -149,6 +178,13 @@ export const App: React.FC = () => {
           activeSessionId={activeSessionId}
         />
       </div>
+
+      <DeviceSettingsModal
+        isOpen={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        nodeStatus={nodeStatus}
+        onStatusUpdated={refreshNodeStatus}
+      />
     </div>
   );
 };

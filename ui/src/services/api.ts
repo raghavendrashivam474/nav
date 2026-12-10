@@ -1,47 +1,173 @@
-import { HealthStatus, MessageListResponse, MessageTurn, SessionListResponse, SessionSummary } from '../types/api';
+﻿import {
+  ClaimPairingResponse,
+  DeviceListResponse,
+  HealthStatus,
+  MessageListResponse,
+  MessageResponse,
+  NodeStatus,
+  OutboxOperation,
+  PairingChallengeResponse,
+  SessionListResponse,
+  SessionResponse,
+  SyncDeltaPackage,
+} from '../types/api';
 
-const DEV_AUTH_HEADER = 'Bearer nav-dev-insecure-token-change-in-prod';
+const DEFAULT_CORE_URL = 'http://127.0.0.1:8000';
+const DEFAULT_DEV_TOKEN = 'nav-dev-secret-token';
+
+interface TauriInternals {
+  invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
+}
+
+declare global {
+  interface Window {
+    __TAURI_INTERNALS__?: TauriInternals;
+    __TAURI__?: { core?: { invoke: (cmd: string, args?: Record<string, unknown>) => Promise<unknown> } };
+  }
+}
+
+async function tauriInvoke<T>(cmd: string, args?: Record<string, unknown>): Promise<T | null> {
+  try {
+    if (window.__TAURI_INTERNALS__?.invoke) {
+      return (await window.__TAURI_INTERNALS__.invoke(cmd, args)) as T;
+    }
+    if (window.__TAURI__?.core?.invoke) {
+      return (await window.__TAURI__.core.invoke(cmd, args)) as T;
+    }
+  } catch (err) {
+    console.warn(`Tauri IPC invoke '${cmd}' failed or not in Tauri environment:`, err);
+  }
+  return null;
+}
+
+export async function getNodeStatus(): Promise<NodeStatus> {
+  const native = await tauriInvoke<NodeStatus>('get_node_status');
+  if (native) return native;
+
+  const storedToken = localStorage.getItem('nav_device_token');
+  const storedId = localStorage.getItem('nav_device_id');
+  const storedEndpoint = localStorage.getItem('nav_core_endpoint') || DEFAULT_CORE_URL;
+  const storedMode = localStorage.getItem('nav_execution_mode') || 'ADAPTIVE';
+
+  return {
+    paired: Boolean(storedToken && storedId),
+    device_id: storedId,
+    device_name: 'Desktop Workstation (Web)',
+    core_endpoint: storedEndpoint,
+    execution_mode: storedMode,
+    app_version: '0.1.0',
+  };
+}
+
+export async function setDeviceCredentials(deviceId: string, token: string): Promise<void> {
+  const native = await tauriInvoke<void>('set_device_credentials', {
+    deviceId,
+    deviceToken: token,
+  });
+  if (native === null) {
+    localStorage.setItem('nav_device_id', deviceId);
+    localStorage.setItem('nav_device_token', token);
+  }
+}
+
+export async function clearDeviceCredentials(): Promise<NodeStatus> {
+  const native = await tauriInvoke<NodeStatus>('clear_device_credentials');
+  localStorage.removeItem('nav_device_id');
+  localStorage.removeItem('nav_device_token');
+  if (native) return native;
+  return getNodeStatus();
+}
+
+export async function setExecutionMode(mode: string): Promise<void> {
+  const native = await tauriInvoke<void>('set_execution_mode', { mode });
+  if (native === null) {
+    localStorage.setItem('nav_execution_mode', mode);
+  }
+}
+
+export async function setCoreEndpoint(endpoint: string): Promise<NodeStatus> {
+  const native = await tauriInvoke<NodeStatus>('set_core_endpoint', { endpoint });
+  localStorage.setItem('nav_core_endpoint', endpoint);
+  if (native) return native;
+  return getNodeStatus();
+}
+
+async function getAuthHeader(): Promise<string> {
+  const nativeToken = await tauriInvoke<string | null>('get_auth_token');
+  if (nativeToken) {
+    return `Bearer ${nativeToken}`;
+  }
+  const localToken = localStorage.getItem('nav_device_token');
+  if (localToken) {
+    return `Bearer ${localToken}`;
+  }
+  return `Bearer ${DEFAULT_DEV_TOKEN}`;
+}
+
+async function getBaseUrl(): Promise<string> {
+  const status = await getNodeStatus();
+  return status.core_endpoint.replace(/\/+$/, '');
+}
 
 export async function fetchHealth(): Promise<HealthStatus> {
-  const resp = await fetch('/health');
+  const base = await getBaseUrl();
+  const resp = await fetch(`${base}/health`);
   if (!resp.ok) {
     throw new Error(`Health check failed: ${resp.statusText}`);
   }
   return resp.json();
 }
 
-export async function fetchSessions(): Promise<SessionSummary[]> {
-  const resp = await fetch('/api/v1/sessions', {
-    headers: { Authorization: DEV_AUTH_HEADER },
+export async function fetchSessions(): Promise<SessionResponse[]> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/sessions`, {
+    headers: { Authorization: auth },
   });
   if (!resp.ok) {
-    throw new Error(`Failed to fetch sessions: ${resp.statusText}`);
+    throw new Error(`Failed to fetch sessions: ${resp.status} ${resp.statusText}`);
   }
   const data: SessionListResponse = await resp.json();
   return data.sessions;
 }
 
-export async function createSession(title?: string): Promise<SessionSummary> {
-  const resp = await fetch('/api/v1/sessions', {
+export async function createSession(title?: string): Promise<SessionResponse> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/sessions`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: DEV_AUTH_HEADER,
+      Authorization: auth,
     },
     body: JSON.stringify({ title: title || 'New Conversation' }),
   });
   if (!resp.ok) {
-    throw new Error(`Failed to create session: ${resp.statusText}`);
+    throw new Error(`Failed to create session: ${resp.status} ${resp.statusText}`);
   }
   return resp.json();
 }
 
-export async function fetchMessages(sessionId: string): Promise<MessageTurn[]> {
-  const resp = await fetch(`/api/v1/sessions/${sessionId}/messages`, {
-    headers: { Authorization: DEV_AUTH_HEADER },
+export async function deleteSession(sessionId: string): Promise<void> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/sessions/${sessionId}`, {
+    method: 'DELETE',
+    headers: { Authorization: auth },
+  });
+  if (!resp.ok && resp.status !== 204) {
+    throw new Error(`Failed to delete session: ${resp.statusText}`);
+  }
+}
+
+export async function fetchMessages(sessionId: string): Promise<MessageResponse[]> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/sessions/${sessionId}/messages`, {
+    headers: { Authorization: auth },
   });
   if (!resp.ok) {
-    throw new Error(`Failed to fetch messages: ${resp.statusText}`);
+    throw new Error(`Failed to fetch messages: ${resp.status} ${resp.statusText}`);
   }
   const data: MessageListResponse = await resp.json();
   return data.messages;
@@ -55,17 +181,22 @@ export async function streamMessage(
   onError: (error: string) => void
 ): Promise<void> {
   try {
-    const resp = await fetch(`/api/v1/sessions/${sessionId}/messages`, {
+    const base = await getBaseUrl();
+    const auth = await getAuthHeader();
+    const resp = await fetch(`${base}/api/v1/sessions/${sessionId}/messages`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: DEV_AUTH_HEADER,
+        Authorization: auth,
       },
       body: JSON.stringify({ text, stream: true }),
     });
 
     if (!resp.ok) {
-      throw new Error(`Stream request failed: ${resp.statusText}`);
+      if (resp.status === 401 || resp.status === 403) {
+        throw new Error('Authentication expired or device revoked. Please re-pair your node.');
+      }
+      throw new Error(`Message request failed: ${resp.status} ${resp.statusText}`);
     }
 
     const reader = resp.body?.getReader();
@@ -107,7 +238,7 @@ export async function streamMessage(
               onToken(parsed.token);
             }
           } catch {
-            // Ignore parse errors on raw tokens
+            // pass
           }
         } else if (eventType === 'done' && dataPayload) {
           try {
@@ -124,4 +255,95 @@ export async function streamMessage(
   } catch (err: unknown) {
     onError(err instanceof Error ? err.message : String(err));
   }
+}
+
+export async function createPairingChallenge(expirySeconds: number = 300): Promise<PairingChallengeResponse> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/devices/pairing/challenge`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: auth,
+    },
+    body: JSON.stringify({ expiry_seconds: expirySeconds }),
+  });
+  if (!resp.ok) {
+    throw new Error(`Failed to create pairing challenge: ${resp.status} ${resp.statusText}`);
+  }
+  return resp.json();
+}
+
+export async function claimPairing(
+  challengeCode: string,
+  deviceName: string,
+  deviceType: 'desktop' | 'android' | 'web_dev' = 'desktop'
+): Promise<ClaimPairingResponse> {
+  const base = await getBaseUrl();
+  const resp = await fetch(`${base}/api/v1/devices/pairing/claim`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      challenge_code: challengeCode,
+      device_name: deviceName,
+      device_type: deviceType,
+      metadata: { client: 'nav-desktop' },
+    }),
+  });
+  if (!resp.ok) {
+    const errBody = await resp.json().catch(() => ({}));
+    throw new Error(errBody.detail || `Pairing claim failed: ${resp.status} ${resp.statusText}`);
+  }
+  const result: ClaimPairingResponse = await resp.json();
+  await setDeviceCredentials(result.device_id, result.token);
+  return result;
+}
+
+export async function fetchDevices(): Promise<DeviceListResponse> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/devices`, {
+    headers: { Authorization: auth },
+  });
+  if (!resp.ok) {
+    throw new Error(`Failed to list devices: ${resp.statusText}`);
+  }
+  return resp.json();
+}
+
+export async function revokeDevice(deviceId: string): Promise<void> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/devices/${deviceId}/revoke`, {
+    method: 'POST',
+    headers: { Authorization: auth },
+  });
+  if (!resp.ok) {
+    throw new Error(`Failed to revoke device: ${resp.statusText}`);
+  }
+}
+
+export async function reconcileSyncBatch(
+  deviceId: string,
+  operations: OutboxOperation[],
+  lastSyncTimestamp?: string
+): Promise<SyncDeltaPackage> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/sync/batch`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: auth,
+    },
+    body: JSON.stringify({
+      device_id: deviceId,
+      operations,
+      last_sync_timestamp: lastSyncTimestamp || null,
+    }),
+  });
+  if (!resp.ok) {
+    throw new Error(`Sync reconciliation failed: ${resp.status} ${resp.statusText}`);
+  }
+  return resp.json();
 }

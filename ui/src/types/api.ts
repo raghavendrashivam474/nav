@@ -1,26 +1,39 @@
-export interface HealthStatus {
+﻿export interface HealthStatus {
   status: string;
   version: string;
-  timestamp: string;
-  checks: Record<string, string>;
+  capabilities?: string[];
+  security_service?: string;
+  active_sessions?: number;
+  registered_devices?: number;
 }
 
-export interface SessionSummary {
+export interface NodeStatus {
+  paired: boolean;
+  device_id: string | null;
+  device_name: string;
+  core_endpoint: string;
+  execution_mode: 'ADAPTIVE' | 'LOCAL_ONLY' | 'PRIVATE_CORE' | string;
+  app_version: string;
+}
+
+export interface SessionResponse {
   session_id: string;
   user_id: string;
   title: string;
-  state: 'active' | 'paused' | 'terminated';
-  turn_count: number;
+  status: string;
   created_at: string;
-  last_active_at: string;
+  last_activity_at: string;
+  turns_count: number;
 }
+
+// Backward-compat aliases
+export type SessionSummary = SessionResponse;
 
 export interface SessionListResponse {
-  sessions: SessionSummary[];
-  total: number;
+  sessions: SessionResponse[];
 }
 
-export interface MessageTurn {
+export interface MessageResponse {
   message_id: string;
   session_id: string;
   role: 'user' | 'assistant' | 'system';
@@ -28,8 +41,86 @@ export interface MessageTurn {
   created_at: string;
 }
 
+// Backward-compat aliases
+export type MessageTurn = MessageResponse;
+
 export interface MessageListResponse {
   session_id: string;
-  messages: MessageTurn[];
+  messages: MessageResponse[];
   total: number;
+}
+
+export interface PairingChallengeResponse {
+  challenge_code: string;
+  user_id: string;
+  expires_at: string;
+  created_at: string;
+}
+
+export interface ClaimPairingRequest {
+  challenge_code: string;
+  device_name: string;
+  device_type?: 'desktop' | 'android' | 'web_dev';
+  public_key?: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface ClaimPairingResponse {
+  device_id: string;
+  user_id: string;
+  device_name: string;
+  device_type: string;
+  status: string;
+  token: string;
+  created_at: string;
+}
+
+export interface DeviceResponse {
+  device_id: string;
+  user_id: string;
+  device_name: string;
+  device_type: string;
+  status: string;
+  created_at: string;
+  last_seen_at: string;
+  metadata: Record<string, unknown>;
+}
+
+export interface DeviceListResponse {
+  devices: DeviceResponse[];
+  total: number;
+}
+
+export interface OutboxOperation {
+  operation_id: string;
+  device_id: string;
+  entity_type: 'turn' | 'session' | 'memory' | 'context_focus' | 'context_project';
+  entity_id: string;
+  operation_type: 'append_turn' | 'upsert_session' | 'delete_session' | 'upsert_memory' | 'delete_memory' | 'set_focus' | 'upsert_project' | 'delete_project';
+  payload: Record<string, unknown>;
+  created_at: string;
+  base_revision?: number;
+}
+
+export interface OperationResult {
+  operation_id: string;
+  status: 'applied' | 'duplicate' | 'conflict_resolved' | 'rejected';
+  message: string;
+  error?: string | null;
+}
+
+export interface SyncDeltaItem {
+  entity_type: string;
+  entity_id: string;
+  operation_type: string;
+  payload: Record<string, unknown>;
+  server_timestamp: string;
+  origin_device_id: string;
+}
+
+export interface SyncDeltaPackage {
+  server_timestamp: string;
+  acknowledged_ids: string[];
+  results: OperationResult[];
+  inbound_deltas: SyncDeltaItem[];
 }
