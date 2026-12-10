@@ -1,4 +1,4 @@
-"""Conversation message exchange schemas."""
+﻿"""Conversation message exchange schemas."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -22,6 +22,7 @@ class MessageResponse(BaseModel):
     role: Literal["user", "assistant", "system"]
     content: str
     created_at: datetime
+    device_id: str | None = Field(default=None, description="Originating node/device ID or 'nav_core'")
 
 
 class MessageListResponse(BaseModel):

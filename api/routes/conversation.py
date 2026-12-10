@@ -1,4 +1,4 @@
-"""Conversation message exchange and SSE streaming with durable ledger persistence (ADR-0027)."""
+﻿"""Conversation message exchange and SSE streaming with durable ledger persistence (ADR-0027)."""
 
 from __future__ import annotations
 
@@ -185,6 +185,7 @@ async def send_message(
         role="assistant",
         content=reply_text,
         created_at=now,
+        device_id="nav_core",
     )
 
 
@@ -213,6 +214,7 @@ async def list_messages(
                 role="user" if t.role == "user" else "assistant",
                 content=t.content,
                 created_at=t.created_at,
+                device_id=t.device_id,
             )
             for t in ledger_turns
         ]
@@ -224,6 +226,7 @@ async def list_messages(
                 role="user" if t.role == "user" else "assistant",
                 content=t.content,
                 created_at=datetime.fromisoformat(t.created_at),
+                device_id=getattr(t, "device_id", None),
             )
             for t in sess.buffer.get_turns()
         ]
@@ -233,3 +236,4 @@ async def list_messages(
         messages=messages,
         total=len(messages),
     )
+
