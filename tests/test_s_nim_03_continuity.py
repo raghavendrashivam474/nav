@@ -4,16 +4,16 @@ Verifies authoritative SQLite ledger consistency across Desktop and Android node
 - Scenario A: Desktop creates session & messages -> Android retrieves full session & turns.
 - Scenario B: Android posts turns -> Desktop retrieves turns with accurate device metadata.
 - Scenario C: Offline turn batching -> SyncService idempotently commits and acknowledges operations.
-- Scenario D: Device revocation isolation -> Revoked device receives HTTP 403, active devices continue.
-- Scenario E: Interleaved turns from multiple paired devices preserve causal ordering and device tags.
+- Scenario D: Revocation isolation -> Revoked device gets 403, active devices continue.
+- Scenario E: Interleaved turns from multi-devices preserve causal order and device tags.
 """
 
 from __future__ import annotations
 
 import uuid
+from collections.abc import Generator
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Generator
 
 import pytest
 from fastapi.testclient import TestClient
@@ -43,7 +43,7 @@ def client(test_container: ApplicationContainer) -> Generator[TestClient, None, 
 
 
 def test_scenario_a_desktop_to_android_continuity(client: TestClient) -> None:
-    """Desktop creates session and submits message; Android node queries and observes full history."""
+    """Desktop creates session; Android node queries and observes full history."""
     dev_headers = {"Authorization": "Bearer nav-dev-secret-token"}
 
     # 1. Desktop pairing
@@ -85,7 +85,7 @@ def test_scenario_a_desktop_to_android_continuity(client: TestClient) -> None:
     )
     assert android_claim.status_code == 201
     android_token = android_claim.json()["token"]
-    android_id = android_claim.json()["device_id"]
+    _android_id = android_claim.json()["device_id"]
 
     # 3. Desktop creates session and sends message turn
     sess_resp = client.post(
@@ -127,7 +127,7 @@ def test_scenario_a_desktop_to_android_continuity(client: TestClient) -> None:
 
 
 def test_scenario_b_android_to_desktop_continuity(client: TestClient) -> None:
-    """Android submits a turn; Desktop retrieves the session with turns tagged by Android device_id."""
+    """Android submits turn; Desktop retrieves session with turns tagged by Android device_id."""
     dev_headers = {"Authorization": "Bearer nav-dev-secret-token"}
 
     # 1. Pair Android and Desktop
@@ -175,7 +175,7 @@ def test_scenario_b_android_to_desktop_continuity(client: TestClient) -> None:
 
 
 def test_scenario_c_offline_outbox_reconciliation_and_idempotency(client: TestClient) -> None:
-    """Offline turns queued in outbox are reconciled via POST /api/v1/sync/batch and are idempotent on retry."""
+    """Offline turns are reconciled via /api/v1/sync/batch and are idempotent on retry."""
     dev_headers = {"Authorization": "Bearer nav-dev-secret-token"}
 
     # 1. Pair Android node
@@ -240,7 +240,7 @@ def test_scenario_c_offline_outbox_reconciliation_and_idempotency(client: TestCl
     ).json()["messages"]
     assert any(t["content"] == "Offline note taken on Android" for t in turns)
 
-    # 4. Idempotent re-submission of the same batch produces acknowledged result without duplicate ledger turns
+    # 4. Idempotent retry produces acknowledged result without duplicate ledger turns
     retry_resp = client.post(
         "/api/v1/sync/batch",
         json=batch_payload,
@@ -321,7 +321,7 @@ def test_scenario_d_revocation_isolation(client: TestClient) -> None:
 
 
 def test_scenario_e_interleaved_multi_device_conversation(client: TestClient) -> None:
-    """Interleaved turns from Desktop and Android maintain causal order and distinct device provenance."""
+    """Interleaved turns maintain causal order and distinct device provenance."""
     dev_headers = {"Authorization": "Bearer nav-dev-secret-token"}
 
     # 1. Pair Desktop and Android

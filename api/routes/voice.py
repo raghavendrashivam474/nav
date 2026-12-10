@@ -113,7 +113,7 @@ async def voice_interaction(
     principal: AuthenticatedPrincipal = Depends(get_current_principal),
     container: ApplicationContainer = Depends(get_container),
 ) -> VoiceInteractResponse:
-    """Push-to-talk voice interaction: transcribes audio, processes turn, and synthesizes response."""
+    """Push-to-talk turn: transcribes audio, processes turn, and synthesizes reply."""
     # 1. Resolve or create session
     session_id = body.session_id
     if session_id:

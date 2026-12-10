@@ -22,7 +22,7 @@ class MessageResponse(BaseModel):
     role: Literal["user", "assistant", "system"]
     content: str
     created_at: datetime
-    device_id: str | None = Field(default=None, description="Originating node/device ID or 'nav_core'")
+    device_id: str | None = Field(default=None, description="Node device ID or 'nav_core'")
 
 
 class MessageListResponse(BaseModel):

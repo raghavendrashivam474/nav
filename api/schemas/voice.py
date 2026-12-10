@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -27,7 +28,7 @@ class VoiceTranscribeResponse(BaseModel):
 class VoiceSynthesizeRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    text: str = Field(..., min_length=1, max_length=4096, description="Text to synthesize to speech")
+    text: str = Field(..., min_length=1, max_length=4096, description="Text to synthesize")
     voice: str | None = Field(default=None, description="Optional target voice name or identifier")
     sample_rate: int = Field(default=16000, description="Target sample rate (Hz)")
 
@@ -45,11 +46,11 @@ class VoiceSynthesizeResponse(BaseModel):
 class VoiceInteractRequest(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
-    session_id: str | None = Field(default=None, description="Optional target session ID; auto-created if None")
+    session_id: str | None = Field(default=None, description="Session ID (auto-created if None)")
     audio_base64: str = Field(..., description="Base64 encoded raw audio or WAV PCM bytes")
     sample_rate: int = Field(default=16000, description="Audio sample rate")
     channels: int = Field(default=1, description="Audio channels")
-    synthesize_response: bool = Field(default=True, description="Whether to synthesize speech for the assistant reply")
+    synthesize_response: bool = Field(default=True, description="Synthesize speech for reply")
     synthesize_reply: bool = Field(default=True, description="Alias for synthesize_response")
 
 
