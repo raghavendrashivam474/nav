@@ -10,6 +10,9 @@
   SessionListResponse,
   SessionResponse,
   SyncDeltaPackage,
+  VoiceInteractResponse,
+  VoiceSynthesizeResponse,
+  VoiceTranscribeResponse,
 } from '../types/api';
 
 const DEFAULT_CORE_URL = 'http://127.0.0.1:8000';
@@ -344,6 +347,68 @@ export async function reconcileSyncBatch(
   });
   if (!resp.ok) {
     throw new Error(`Sync reconciliation failed: ${resp.status} ${resp.statusText}`);
+  }
+  return resp.json();
+}
+
+export async function voiceTranscribe(audioBase64: string, sampleRate: number = 16000): Promise<VoiceTranscribeResponse> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/voice/transcribe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: auth,
+    },
+    body: JSON.stringify({ audio_base64: audioBase64, sample_rate: sampleRate, channels: 1 }),
+  });
+  if (!resp.ok) {
+    throw new Error(`Voice transcription failed: ${resp.status} ${resp.statusText}`);
+  }
+  return resp.json();
+}
+
+export async function voiceSynthesize(text: string): Promise<VoiceSynthesizeResponse> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/voice/synthesize`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: auth,
+    },
+    body: JSON.stringify({ text, sample_rate: 16000 }),
+  });
+  if (!resp.ok) {
+    throw new Error(`Voice synthesis failed: ${resp.status} ${resp.statusText}`);
+  }
+  return resp.json();
+}
+
+export async function voiceInteract(
+  sessionId: string,
+  audioBase64: string,
+  synthesizeResponse: boolean = true
+): Promise<VoiceInteractResponse> {
+  const base = await getBaseUrl();
+  const auth = await getAuthHeader();
+  const resp = await fetch(`${base}/api/v1/voice/interact`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: auth,
+    },
+    body: JSON.stringify({
+      session_id: sessionId,
+      audio_base64: audioBase64,
+      sample_rate: 16000,
+      channels: 1,
+      synthesize_response: synthesizeResponse,
+    }),
+  });
+  if (!resp.ok) {
+    const err = await resp.json().catch(() => ({}));
+    throw new Error(err.detail || `Voice interaction failed: ${resp.status} ${resp.statusText}`);
   }
   return resp.json();
 }

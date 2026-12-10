@@ -14,6 +14,7 @@ from api.routes.devices import router as devices_router
 from api.routes.health import router as health_router
 from api.routes.sessions import router as sessions_router
 from api.routes.sync import router as sync_router
+from api.routes.voice import router as voice_router
 from runtime.application_container import ApplicationContainer
 
 
@@ -53,5 +54,6 @@ def create_app(container: ApplicationContainer | None = None) -> FastAPI:
     app.include_router(sessions_router, prefix="/api/v1")
     app.include_router(conversation_router, prefix="/api/v1")
     app.include_router(sync_router, prefix="/api/v1")
+    app.include_router(voice_router, prefix="/api/v1")
 
     return app

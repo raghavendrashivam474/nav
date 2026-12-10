@@ -7,6 +7,7 @@ import {
   fetchSessions,
   getNodeStatus,
   streamMessage,
+  voiceInteract,
 } from './services/api';
 import { SessionSidebar } from './components/SessionSidebar';
 import { ChatArea } from './components/ChatArea';
@@ -107,8 +108,8 @@ export const App: React.FC = () => {
       role: 'user',
       content: text,
       created_at: new Date().toISOString(),
+      device_id: nodeStatus?.device_id,
     };
-
     setMessages((prev) => [...prev, userTurn]);
     setIsStreaming(true);
     setStreamingToken('');
@@ -129,6 +130,7 @@ export const App: React.FC = () => {
           role: 'assistant',
           content: finalContent,
           created_at: new Date().toISOString(),
+          device_id: 'nav_core',
         };
         setMessages((prev) => [...prev, assistantTurn]);
         setStreamingToken(null);
@@ -141,6 +143,53 @@ export const App: React.FC = () => {
         setIsStreaming(false);
       }
     );
+  };
+
+  const handleSendVoice = async (audioBase64: string) => {
+    if (!activeSessionId || isStreaming) return;
+    try {
+      setIsStreaming(true);
+      setStreamingToken('Transcribing and processing speech...');
+      const response = await voiceInteract(activeSessionId, audioBase64, true);
+
+      const userTurn: MessageResponse = {
+        message_id: `turn_voice_${Date.now()}`,
+        session_id: activeSessionId,
+        role: 'user',
+        content: response.transcript || response.user_transcript,
+        created_at: new Date().toISOString(),
+        device_id: nodeStatus?.device_id,
+      };
+
+      const assistantTurn: MessageResponse = {
+        message_id: response.assistant_turn_id,
+        session_id: activeSessionId,
+        role: 'assistant',
+        content: response.response_text || response.assistant_reply,
+        created_at: new Date().toISOString(),
+        device_id: 'nav_core',
+      };
+
+      setMessages((prev) => [...prev, userTurn, assistantTurn]);
+      setStreamingToken(null);
+      setIsStreaming(false);
+      loadSessions();
+
+      // Play synthesized audio playback if returned
+      const audioData = response.audio_base64 || response.synthesized_audio?.audio_base64;
+      if (audioData) {
+        try {
+          const snd = new Audio(`data:audio/wav;base64,${audioData}`);
+          snd.play().catch((playErr) => console.warn('Audio playback prevented:', playErr));
+        } catch (e) {
+          console.warn('Could not construct audio player:', e);
+        }
+      }
+    } catch (err) {
+      console.error('Voice interaction failed:', err);
+      setStreamingToken(null);
+      setIsStreaming(false);
+    }
   };
 
   return (
@@ -175,6 +224,7 @@ export const App: React.FC = () => {
           streamingToken={streamingToken}
           isStreaming={isStreaming}
           onSendMessage={handleSendMessage}
+          onSendVoice={handleSendVoice}
           activeSessionId={activeSessionId}
         />
       </div>

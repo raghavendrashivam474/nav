@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+﻿import React, { useState, useRef, useEffect } from 'react';
 import { MessageTurn } from '../types/api';
 
 interface ChatAreaProps {
@@ -6,6 +6,7 @@ interface ChatAreaProps {
   streamingToken: string | null;
   isStreaming: boolean;
   onSendMessage: (text: string) => void;
+  onSendVoice?: (audioBase64: string) => Promise<void>;
   activeSessionId: string | null;
 }
 
@@ -14,14 +15,26 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
   streamingToken,
   isStreaming,
   onSendMessage,
+  onSendVoice,
   activeSessionId,
 }) => {
   const [inputText, setInputText] = useState('');
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, streamingToken]);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearInterval(timerRef.current);
+    };
+  }, []);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -35,6 +48,55 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       handleSubmit(e);
+    }
+  };
+
+  const startRecording = async () => {
+    if (isRecording || isStreaming || !activeSessionId) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const mediaRecorder = new MediaRecorder(stream);
+      mediaRecorderRef.current = mediaRecorder;
+      audioChunksRef.current = [];
+
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) {
+          audioChunksRef.current.push(event.data);
+        }
+      };
+
+      mediaRecorder.onstop = async () => {
+        stream.getTracks().forEach((track) => track.stop());
+        const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/wav' });
+        const reader = new FileReader();
+        reader.readAsDataURL(audioBlob);
+        reader.onloadend = async () => {
+          const base64Data = (reader.result as string).split(',')[1];
+          if (base64Data && onSendVoice) {
+            await onSendVoice(base64Data);
+          }
+        };
+      };
+
+      mediaRecorder.start();
+      setIsRecording(true);
+      setRecordingTime(0);
+      timerRef.current = window.setInterval(() => {
+        setRecordingTime((t) => t + 1);
+      }, 1000);
+    } catch (err) {
+      console.error('Microphone access denied or error:', err);
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && isRecording) {
+      mediaRecorderRef.current.stop();
+      setIsRecording(false);
+      if (timerRef.current) {
+        clearInterval(timerRef.current);
+        timerRef.current = null;
+      }
     }
   };
 
@@ -65,9 +127,16 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
               >
                 {turn.content}
               </div>
-              <span className="text-[10px] text-slate-500 mt-1 px-1">
-                {new Date(turn.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-              </span>
+              <div className="flex items-center gap-2 mt-1 px-1">
+                {turn.device_id && (
+                  <span className="text-[10px] text-slate-500 font-mono">
+                    [{turn.device_id}]
+                  </span>
+                )}
+                <span className="text-[10px] text-slate-500">
+                  {new Date(turn.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </span>
+              </div>
             </div>
           );
         })}
@@ -84,19 +153,42 @@ export const ChatArea: React.FC<ChatAreaProps> = ({
       </div>
 
       <div className="p-4 bg-slate-900/60 border-t border-slate-800">
-        <form onSubmit={handleSubmit} className="flex gap-2 max-w-4xl mx-auto">
+        <form onSubmit={handleSubmit} className="flex gap-2 max-w-4xl mx-auto items-end">
           <textarea
             value={inputText}
             onChange={(e) => setInputText(e.target.value)}
             onKeyDown={handleKeyDown}
-            placeholder="Type a message... (Press Enter to send, Shift+Enter for newline)"
+            placeholder={
+              isRecording
+                ? `Recording voice input (${recordingTime}s)... Click stop when done.`
+                : 'Type a message or use voice push-to-talk... (Press Enter to send)'
+            }
             rows={2}
-            className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none transition"
+            disabled={isRecording}
+            className="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-sm text-slate-200 placeholder-slate-500 focus:outline-none focus:border-indigo-500 resize-none transition disabled:opacity-50"
           />
+
+          {/* Voice Push-to-Talk Button */}
+          <button
+            type="button"
+            onClick={isRecording ? stopRecording : startRecording}
+            disabled={isStreaming}
+            title={isRecording ? 'Stop recording and send voice' : 'Start voice recording'}
+            className={`px-3 py-2 h-10 rounded-lg text-xs font-medium flex items-center gap-1.5 transition shadow-sm ${
+              isRecording
+                ? 'bg-rose-600 hover:bg-rose-500 text-white animate-pulse'
+                : 'bg-slate-800 hover:bg-slate-700 text-slate-300'
+            }`}
+          >
+            <span className={`w-2 h-2 rounded-full ${isRecording ? 'bg-white' : 'bg-rose-500'}`} />
+            {isRecording ? `${recordingTime}s` : 'Voice'}
+          </button>
+
+          {/* Text Send Button */}
           <button
             type="submit"
-            disabled={!inputText.trim() || isStreaming}
-            className="px-5 font-medium text-xs bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg transition shadow-sm self-end h-10"
+            disabled={!inputText.trim() || isStreaming || isRecording}
+            className="px-5 font-medium text-xs bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white rounded-lg transition shadow-sm h-10"
           >
             Send
           </button>

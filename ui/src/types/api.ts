@@ -39,6 +39,7 @@ export interface MessageResponse {
   role: 'user' | 'assistant' | 'system';
   content: string;
   created_at: string;
+  device_id?: string | null;
 }
 
 // Backward-compat aliases
@@ -123,4 +124,29 @@ export interface SyncDeltaPackage {
   acknowledged_ids: string[];
   results: OperationResult[];
   inbound_deltas: SyncDeltaItem[];
+}
+export interface VoiceTranscribeResponse {
+  text: string;
+  transcript: string;
+  provider: string;
+  duration_seconds?: number;
+}
+
+export interface VoiceSynthesizeResponse {
+  audio_base64?: string;
+  sample_rate: number;
+  channels: number;
+  provider: string;
+  metadata?: Record<string, unknown>;
+}
+
+export interface VoiceInteractResponse {
+  session_id: string;
+  transcript: string;
+  user_transcript: string;
+  response_text: string;
+  assistant_reply: string;
+  assistant_turn_id: string;
+  audio_base64?: string;
+  synthesized_audio?: VoiceSynthesizeResponse;
 }

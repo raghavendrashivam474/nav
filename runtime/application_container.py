@@ -24,6 +24,9 @@ from core.sync.service import SyncService
 from core.sync.sqlite_sync_repo import SQLiteSyncRepository
 from interfaces.interaction.interaction_layer import InteractionLayer
 from runtime.session_manager import SessionManager
+from interfaces.voice.contracts import SpeechToText, TextToSpeech
+from interfaces.voice.stt.mock_stt import MockSTT
+from interfaces.voice.tts.mock_tts import MockTTS
 
 
 class ApplicationContainer:
@@ -37,6 +40,8 @@ class ApplicationContainer:
         ledger_db_path: str | Path = "data/nav_ledger.db",
         sync_db_path: str | Path = "data/nav_sync.db",
         init_ai: bool = True,
+        stt_provider: SpeechToText | None = None,
+        tts_provider: TextToSpeech | None = None,
     ) -> None:
         # 1. Security Plane
         self.security_service = SecurityService()
@@ -103,6 +108,24 @@ class ApplicationContainer:
             memory_service=self.memory_service,
             device_service=self.device_service,
         )
+        # 14. Voice Plane (SpeechToText and TextToSpeech providers)
+        if stt_provider is not None:
+            self.stt_provider = stt_provider
+        else:
+            try:
+                from interfaces.voice.stt.factory import create_stt
+                self.stt_provider = create_stt()
+            except Exception:
+                self.stt_provider = MockSTT()
+
+        if tts_provider is not None:
+            self.tts_provider = tts_provider
+        else:
+            try:
+                from interfaces.voice.tts.factory import create_tts
+                self.tts_provider = create_tts()
+            except Exception:
+                self.tts_provider = MockTTS()
 
     def create_interaction_layer_for_session(self) -> InteractionLayer:
         """Create an isolated InteractionLayer instance for a session."""
