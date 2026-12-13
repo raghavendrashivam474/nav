@@ -141,6 +141,11 @@ export const App: React.FC = () => {
         console.error('Stream error:', error);
         setStreamingToken(null);
         setIsStreaming(false);
+      },
+      (progressMsg) => {
+        if (!accumulatedContent) {
+          setStreamingToken(`[Researching: ${progressMsg}]`);
+        }
       }
     );
   };

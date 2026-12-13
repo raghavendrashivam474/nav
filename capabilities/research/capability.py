@@ -1,7 +1,8 @@
-"""Research capability - S7 + S8 + S9 + S10.
+"""Research capability - S7 + S8 + S9 + S10 + S-NIM-04.
 
 S10: Added research continuity, session tracking, and context-aware
 follow-up resolution for multi-turn research conversations.
+S-NIM-04: Added per-request progress reporter wiring and rich structured summaries.
 """
 
 from __future__ import annotations
@@ -62,7 +63,7 @@ class ResearchCapability(Capability, ResearchCapabilityInterface):
 
     @property
     def version(self) -> str:
-        return "0.1.0"
+        return "0.2.0"
 
     @property
     def description(self) -> str:
@@ -71,14 +72,17 @@ class ResearchCapability(Capability, ResearchCapabilityInterface):
             "and research map synthesis with multi-turn continuity."
         )
 
-    def perform_research(self, query: ResearchQuery) -> ResearchResult:
-        return self._service.execute_research(query)
+    def perform_research(
+        self,
+        query: ResearchQuery,
+        progress_reporter: ProgressReporter | None = None,
+    ) -> ResearchResult:
+        return self._service.execute_research(query, progress_reporter=progress_reporter)
 
     def invoke(self, request: Request) -> Response:
         logger.info("Research request received (id=%s)", request.request_id)
 
         question = request.payload.get("question") or request.payload.get("prompt")
-
         if not question or not str(question).strip():
             return Response(
                 request_id=request.request_id,
@@ -89,6 +93,7 @@ class ResearchCapability(Capability, ResearchCapabilityInterface):
 
         question_str = str(question).strip()
         session_id = request.payload.get("session_id")
+        progress_reporter = request.payload.get("progress_reporter")
 
         # --- S10: Resolve continuity ---
         context = None
@@ -103,7 +108,7 @@ class ResearchCapability(Capability, ResearchCapabilityInterface):
             return self._provenance_response(request, context)
 
         try:
-            result = self.perform_research(query)
+            result = self.perform_research(query, progress_reporter=progress_reporter)
 
             # --- S10: Update session context ---
             active_session_id = self._update_session(session_id, intent, query, result, focus_topic)
@@ -146,7 +151,6 @@ class ResearchCapability(Capability, ResearchCapabilityInterface):
         source_ids = tuple(s.source_id for s in result.sources)
         open_q = result.open_questions[:5] if result.open_questions else ()
 
-        # FIX: If the user query is NEW, we MUST ignore the previous session and start a fresh one!
         existing = None
         if session_id and intent != ContinuationIntent.NEW:
             existing = self._context_store.get(session_id)
