@@ -355,7 +355,7 @@ class TestResearchCapabilityIntegration:
     def test_capability_metadata(self):
         cap = ResearchCapability()
         assert cap.name == "research"
-        assert cap.version == "0.1.0"
+        assert cap.version == "0.2.0"
         assert "research map" in cap.description.lower()
 
     def test_orchestrator_routes_to_research(self):

@@ -1,13 +1,17 @@
-"""Research Service - S7 + S8 + S9 + S10.
+"""Research Service - S7 + S8 + S9 + S10 + S-NIM-04.
 
 S10 additions:
   - Optional search result caching (discovery-level, not synthesis-level)
   - Cache preserves provenance integrity
+
+S-NIM-04 additions:
+  - Per-execution ProgressReporter override for real-time SSE progress streaming.
 """
 
 from __future__ import annotations
 
 import os
+from typing import Any
 
 from capabilities.research.cache import ResearchCache
 from capabilities.research.concurrency import (
@@ -59,10 +63,8 @@ class ResearchService:
         self.progress_reporter = progress_reporter or NullProgressReporter()
         self.max_concurrent_retrievals = max(1, max_concurrent_retrievals)
         self.cache = cache
-
         self.extractor: EvidenceExtractor | None = None
         self.synthesizer: EvidenceSynthesizer | None = None
-
         if gateway is not None:
             self.extractor = EvidenceExtractor(gateway)
             self.synthesizer = EvidenceSynthesizer(gateway)
@@ -93,6 +95,7 @@ class ResearchService:
 
     def _emit(
         self,
+        reporter: ProgressReporter | Any,
         stage: ProgressStage,
         message: str,
         completed: int = 0,
@@ -100,27 +103,33 @@ class ResearchService:
         **metadata: object,
     ) -> None:
         try:
-            self.progress_reporter.report(
-                ProgressEvent(
-                    stage=stage,
-                    message=message,
-                    completed=completed,
-                    total=total,
-                    metadata={k: v for k, v in metadata.items()},
-                )
+            event = ProgressEvent(
+                stage=stage,
+                message=message,
+                completed=completed,
+                total=total,
+                metadata={k: v for k, v in metadata.items()},
             )
+            if hasattr(reporter, "report"):
+                reporter.report(event)
+            elif callable(reporter):
+                reporter(event)
         except Exception as exc:
             logger.warning("Progress reporting failed (non-fatal): %s", exc)
 
-    def execute_research(self, query: ResearchQuery) -> ResearchResult:
+    def execute_research(
+        self,
+        query: ResearchQuery,
+        progress_reporter: ProgressReporter | None = None,
+    ) -> ResearchResult:
+        reporter = progress_reporter or self.progress_reporter
         logger.info("Starting research on query: '%s'", query.question)
-        self._emit(ProgressStage.STARTED, f"Research started: {query.question}")
+        self._emit(reporter, ProgressStage.STARTED, f"Research started: {query.question}")
         tracker = ProvenanceTracker(query)
 
         # 1. Source Discovery (with optional cache)
         candidates = None
         cache_hit = False
-
         if self.cache is not None and query.max_sources > 0:
             candidates = self.cache.get(query)
             if candidates is not None:
@@ -139,6 +148,7 @@ class ResearchService:
                 self.cache.put(query, candidates)
 
         self._emit(
+            reporter,
             ProgressStage.DISCOVERY,
             f"Discovered {len(candidates)} source(s)" + (" (cached)" if cache_hit else ""),
             completed=len(candidates),
@@ -153,6 +163,7 @@ class ResearchService:
 
         # 3. Bounded Concurrent Retrieval (S8)
         self._emit(
+            reporter,
             ProgressStage.RETRIEVAL,
             f"Retrieving {len(registered_sources)} source(s)",
             completed=0,
@@ -161,6 +172,7 @@ class ResearchService:
 
         def _on_source_complete(completed: int, total: int, url: str) -> None:
             self._emit(
+                reporter,
                 ProgressStage.RETRIEVAL,
                 f"Retrieved {completed}/{total} sources",
                 completed=completed,
@@ -191,6 +203,7 @@ class ResearchService:
 
         # 4. AI-assisted Evidence Extraction
         self._emit(
+            reporter,
             ProgressStage.EXTRACTION,
             f"Extracting evidence from {len(retrieved_contents)} source(s)",
             completed=0,
@@ -198,7 +211,6 @@ class ResearchService:
         )
 
         all_evidence: list[ResearchEvidence] = []
-
         for idx, content in enumerate(retrieved_contents, 1):
             if self.extractor is not None:
                 extracted = self.extractor.extract(query, content)
@@ -208,6 +220,7 @@ class ResearchService:
                 )
             all_evidence.extend(extracted)
             self._emit(
+                reporter,
                 ProgressStage.EXTRACTION,
                 f"Extracted evidence from {idx}/{len(retrieved_contents)}",
                 completed=idx,
@@ -217,8 +230,7 @@ class ResearchService:
         logger.info("Total extracted evidence points: %d", len(all_evidence))
 
         # 5. AI-assisted Synthesis
-        self._emit(ProgressStage.SYNTHESIS, "Synthesizing findings")
-
+        self._emit(reporter, ProgressStage.SYNTHESIS, "Synthesizing findings")
         final_sources = tracker.get_sources()
         evidence_tuple = tuple(all_evidence)
 
@@ -236,6 +248,7 @@ class ResearchService:
             )
 
         self._emit(
+            reporter,
             ProgressStage.COMPLETED,
             "Research complete",
             completed=1,
