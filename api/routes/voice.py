@@ -1,4 +1,4 @@
-﻿"""Voice API endpoints: transcription, synthesis, and full-turn voice interaction."""
+"""Voice API endpoints: transcription, synthesis, and full-turn voice interaction."""
 
 from __future__ import annotations
 
@@ -18,14 +18,32 @@ from api.schemas.voice import (
     VoiceTranscribeRequest,
     VoiceTranscribeResponse,
 )
+from capabilities.research.intent import (
+    ResearchIntentEvaluator,
+    ResearchIntentOutcome,
+    format_research_response,
+)
 from core.contracts.ai import AIMessage, AIRequest
+from core.contracts.capability import Request
 from core.contracts.device import AuthenticatedPrincipal
 from core.contracts.ledger import TurnRecord, TurnStatus
+from core.contracts.security import ActorIdentity, ActorType
 from interfaces.voice.audio import AudioInput
 from interfaces.voice.errors import STTError, TTSError
 from runtime.application_container import ApplicationContainer
 
 router = APIRouter(prefix="/voice", tags=["voice"])
+
+_intent_evaluator = ResearchIntentEvaluator()
+
+
+def _build_actor_identity(principal: AuthenticatedPrincipal) -> ActorIdentity:
+    return ActorIdentity(
+        actor_id=principal.user_id,
+        actor_type=ActorType.USER,
+        trust_level=1,
+        metadata={"device_id": principal.device_id},
+    )
 
 
 @router.post(
@@ -52,7 +70,6 @@ async def transcribe_audio(
         sample_rate=body.sample_rate,
         channels=body.channels,
     )
-
     try:
         stt = container.stt_provider
         transcript = stt.transcribe(audio_in)
@@ -157,12 +174,6 @@ async def voice_interaction(
 
     # 3. Enrich context and record user turn
     container.context_manager.update_conversation_context(conversation_id=session_id)
-    enriched_prompt = container.cognition_capability.enrich_prompt_with_context(
-        prompt=transcript,
-        user_id=sess.user_id,
-        session_id=session_id,
-    )
-
     user_turn = sess.buffer.add_turn(role="user", content=transcript)
     user_turn_time = datetime.fromisoformat(user_turn.created_at)
     container.ledger_repo.append_turn(
@@ -177,20 +188,71 @@ async def voice_interaction(
         )
     )
 
-    # 4. Generate assistant response
-    reply_text = ""
-    if container.ai_gateway is not None:
-        history_turns = sess.buffer.get_turns()
-        ai_messages: list[AIMessage] = []
-        for h in history_turns[:-1]:
-            ai_messages.append(AIMessage(role=h.role, content=h.content))
-        ai_messages.append(AIMessage(role="user", content=enriched_prompt))
+    # 4. Evaluate research intent
+    active_research_ctx = None
+    if hasattr(container.context_manager, "get_session_context"):
+        sess_ctx = container.context_manager.get_session_context(session_id)
+        if sess_ctx is not None:
+            active_research_ctx = sess_ctx.research
 
-        ai_req = AIRequest(messages=ai_messages)
-        ai_resp = container.ai_gateway.generate(ai_req)
-        reply_text = ai_resp.content or ""
+    research_available = container.orchestrator is not None and container.orchestrator.registry.has(
+        "research"
+    )
+    intent_assessment = _intent_evaluator.assess(
+        prompt=transcript,
+        active_research_context=active_research_ctx,
+        research_available=research_available,
+    )
+
+    reply_text = ""
+    actor = _build_actor_identity(principal)
+
+    if intent_assessment.outcome == ResearchIntentOutcome.CLARIFICATION_REQUIRED:
+        reply_text = (
+            "What specific question or topic would you like me to research? "
+            "Please provide a few details so I can find the most relevant sources."
+        )
+    elif intent_assessment.outcome == ResearchIntentOutcome.UNAVAILABLE:
+        reply_text = (
+            "I'm sorry, external research capability is currently unavailable. "
+            "I can still answer questions based on my built-in knowledge."
+        )
+    elif intent_assessment.outcome == ResearchIntentOutcome.RESEARCH:
+        req = Request(
+            request_id=f"req_{uuid.uuid4().hex[:12]}",
+            payload={
+                "action": "invoke",
+                "question": intent_assessment.cleaned_question,
+                "session_id": session_id,
+                "user_id": sess.user_id,
+                "save_to_memory": intent_assessment.save_to_memory,
+                "continuation_intent": intent_assessment.continuation_intent.value,
+                "_actor": actor,
+            },
+        )
+        resp = container.orchestrator.route_request("research", req)
+        if not resp.success:
+            reply_text = f"Research could not be completed: {resp.error or 'Unknown error'}"
+        else:
+            reply_text = format_research_response(resp.data)
     else:
-        reply_text = f"Voice response to: {transcript}"
+        # Standard Cognition / AI Gateway path
+        enriched_prompt = container.cognition_capability.enrich_prompt_with_context(
+            prompt=transcript,
+            user_id=sess.user_id,
+            session_id=session_id,
+        )
+        if container.ai_gateway is not None:
+            history_turns = sess.buffer.get_turns()
+            ai_messages: list[AIMessage] = []
+            for h in history_turns[:-1]:
+                ai_messages.append(AIMessage(role=h.role, content=h.content))
+            ai_messages.append(AIMessage(role="user", content=enriched_prompt))
+            ai_req = AIRequest(messages=ai_messages)
+            ai_resp = container.ai_gateway.generate(ai_req)
+            reply_text = ai_resp.content or ""
+        else:
+            reply_text = f"Voice response to: {transcript}"
 
     # 5. Record assistant turn in buffer and durable ledger
     assistant_msg_id = f"msg_{uuid.uuid4().hex[:12]}"
