@@ -1,7 +1,7 @@
-"""Memory intelligence semantics — S13.
+﻿"""Memory intelligence semantics — S13 + S-NIM-05.
 
 Defines the typed vocabulary for memory classification, importance,
-confidence/provenance, and lifecycle status.  Stored in the existing
+confidence/provenance, and lifecycle status. Stored in the existing
 MemoryRecord.metadata dict under well-known keys, preserving full
 backward compatibility with the frozen MemoryRecord contract.
 """
@@ -23,7 +23,7 @@ META_VALID_FROM = "valid_from"
 META_VALID_UNTIL = "valid_until"
 META_SUPERSEDED_BY = "superseded_by"
 META_SUPERSEDES = "supersedes"
-
+META_PROJECT_ID = "project_id"
 
 # ---------------------------------------------------------------------------
 # Classification
@@ -31,11 +31,7 @@ META_SUPERSEDES = "supersedes"
 
 
 class MemoryType(str, Enum):
-    """What kind of information this memory represents.
-
-    Kept deliberately small.  Each type must justify its existence by
-    requiring *different treatment* in retrieval or lifecycle.
-    """
+    """What kind of information this memory represents."""
 
     FACT = "fact"
     PREFERENCE = "preference"
@@ -68,17 +64,13 @@ IMPORTANCE_RANK: dict[str, int] = {
     Importance.CRITICAL.value: 4,
 }
 
-
 # ---------------------------------------------------------------------------
 # Confidence / Provenance
 # ---------------------------------------------------------------------------
 
 
 class Confidence(str, Enum):
-    """How NAV came to know this information.
-
-    Critical rule: NAV must never silently turn an inference into a fact.
-    """
+    """How NAV came to know this information."""
 
     EXPLICIT = "explicit"
     INFERRED = "inferred"
@@ -111,10 +103,7 @@ DEFAULT_LIFECYCLE = LifecycleStatus.ACTIVE.value
 
 
 def apply_defaults(metadata: dict) -> dict:
-    """Return a copy of *metadata* with all S13 semantic keys populated.
-
-    Existing values are preserved; only missing keys receive defaults.
-    """
+    """Return a copy of *metadata* with all S13 semantic keys populated."""
     meta = dict(metadata)
     meta.setdefault(META_TYPE, DEFAULT_TYPE)
     meta.setdefault(META_IMPORTANCE, DEFAULT_IMPORTANCE)
