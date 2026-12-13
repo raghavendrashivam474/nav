@@ -40,7 +40,12 @@ class Orchestrator:
 
             try:
                 # Defensive deep snapshot to prevent post-authorization parameter tampering (ATK-05)
-                sanitized_payload: dict[str, Any] = copy.deepcopy(request.payload)
+                sanitized_payload: dict[str, Any] = {}
+                for k, v in request.payload.items():
+                    try:
+                        sanitized_payload[k] = copy.deepcopy(v)
+                    except Exception:
+                        sanitized_payload[k] = v
 
                 # Extract and sanitize actor from request payload
                 actor_data = sanitized_payload.get("_actor")

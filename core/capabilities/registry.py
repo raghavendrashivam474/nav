@@ -10,6 +10,9 @@ class CapabilityRegistry:
             raise ValueError(f"Capability '{capability.name}' is already registered.")
         self._capabilities[capability.name] = capability
 
+    def has(self, name: str) -> bool:
+        return name in self._capabilities
+
     def get(self, name: str) -> Capability:
         if name not in self._capabilities:
             raise KeyError(f"Capability '{name}' is not registered.")

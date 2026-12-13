@@ -9,11 +9,16 @@ from ai.gateway.default_gateway import DefaultAIGateway
 from capabilities.cognition.cognition import CognitionCapability
 from capabilities.memory.service import MemoryService
 from capabilities.memory.sqlite_repo import SQLiteMemoryRepository
+from capabilities.research.capability import ResearchCapability
+from capabilities.research.progress import ProgressReporter
+from capabilities.research.retrieval import HttpxRetriever
+from capabilities.research.service import ResearchService
 from core.capabilities.registry import CapabilityRegistry
 from core.context.default_manager import DefaultContextManager
 from core.context.integration import MemoryContextIntegrator
 from core.context.sqlite_store import SQLiteContextStore
 from core.contracts.ai import AIGateway
+from core.contracts.research import SearchProvider, SourceRetriever
 from core.device.service import DeviceService
 from core.device.sqlite_device_repo import SQLiteDeviceRepository
 from core.ledger.sqlite_ledger_repo import SQLiteLedgerRepository
@@ -23,10 +28,10 @@ from core.security.service import SecurityService
 from core.sync.service import SyncService
 from core.sync.sqlite_sync_repo import SQLiteSyncRepository
 from interfaces.interaction.interaction_layer import InteractionLayer
-from runtime.session_manager import SessionManager
 from interfaces.voice.contracts import SpeechToText, TextToSpeech
 from interfaces.voice.stt.mock_stt import MockSTT
 from interfaces.voice.tts.mock_tts import MockTTS
+from runtime.session_manager import SessionManager
 
 
 class ApplicationContainer:
@@ -42,6 +47,9 @@ class ApplicationContainer:
         init_ai: bool = True,
         stt_provider: SpeechToText | None = None,
         tts_provider: TextToSpeech | None = None,
+        search_provider: SearchProvider | None = None,
+        source_retriever: SourceRetriever | None = None,
+        progress_reporter: ProgressReporter | None = None,
     ) -> None:
         # 1. Security Plane
         self.security_service = SecurityService()
@@ -75,13 +83,28 @@ class ApplicationContainer:
         )
         self.registry.register(self.cognition_capability)
 
+        # 7b. Research Capability & Service (S-NIM-04, ADR-0031)
+        self.retriever = source_retriever or HttpxRetriever()
+        self.research_service = ResearchService(
+            gateway=self.ai_gateway,
+            search_provider=search_provider,
+            retriever=self.retriever,
+            progress_reporter=progress_reporter,
+        )
+        self.research_capability = ResearchCapability(
+            service=self.research_service,
+            gateway=self.ai_gateway,
+            memory=self.memory_service,
+        )
+        self.registry.register(self.research_capability)
+
         # 8. Adaptive Execution Router (ADR-0028)
         self.execution_router = AdaptiveExecutionRouter(
             security_service=self.security_service,
             core_node_id="nav_core",
         )
 
-        # 9. Core Orchestrator
+        # 9. Core Orchestrator with registered capabilities
         self.orchestrator = Orchestrator(
             registry=self.registry,
             security_service=self.security_service,
@@ -108,12 +131,14 @@ class ApplicationContainer:
             memory_service=self.memory_service,
             device_service=self.device_service,
         )
+
         # 14. Voice Plane (SpeechToText and TextToSpeech providers)
         if stt_provider is not None:
             self.stt_provider = stt_provider
         else:
             try:
                 from interfaces.voice.stt.factory import create_stt
+
                 self.stt_provider = create_stt()
             except Exception:
                 self.stt_provider = MockSTT()
@@ -123,6 +148,7 @@ class ApplicationContainer:
         else:
             try:
                 from interfaces.voice.tts.factory import create_tts
+
                 self.tts_provider = create_tts()
             except Exception:
                 self.tts_provider = MockTTS()
