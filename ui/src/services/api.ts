@@ -181,7 +181,8 @@ export async function streamMessage(
   text: string,
   onToken: (token: string) => void,
   onDone: (fullContent: string) => void,
-  onError: (error: string) => void
+  onError: (error: string) => void,
+  onProgress?: (progress: string) => void
 ): Promise<void> {
   try {
     const base = await getBaseUrl();
@@ -233,7 +234,16 @@ export async function streamMessage(
           }
         }
 
-        if (eventType === 'token' && dataPayload) {
+        if (eventType === 'progress' && dataPayload) {
+          try {
+            const parsed = JSON.parse(dataPayload);
+            if (parsed.message && onProgress) {
+              onProgress(parsed.message);
+            }
+          } catch {
+            // pass
+          }
+        } else if (eventType === 'token' && dataPayload) {
           try {
             const parsed = JSON.parse(dataPayload);
             if (parsed.token) {
