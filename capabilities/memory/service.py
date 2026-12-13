@@ -1,24 +1,31 @@
-"""Memory service layer.
+﻿"""Memory service layer.
 
 Sits between the Capability interface and the storage Repository.
 Owns persistence-decision logic (what deserves to be remembered).
-
-S13: Added semantic defaults on store(), supersede() for lifecycle
-management, and detect_contradictions() for conflict awareness.
+S13: Semantic defaults, supersede lifecycle, contradiction detection.
+S-NIM-05: Update detection, project-scoped memory creation, and ambiguity handling.
 """
 
 from __future__ import annotations
 
 import re
-
+import uuid
+from typing import Any
 from capabilities.memory.repository import MemoryRepository
 from capabilities.memory.semantics import (
     DEFAULT_TYPE,
+    META_CONFIDENCE,
+    META_IMPORTANCE,
     META_LIFECYCLE,
+    META_PROJECT_ID,
+    META_PROVENANCE,
     META_SUPERSEDED_BY,
     META_SUPERSEDES,
     META_TYPE,
+    Confidence,
+    Importance,
     LifecycleStatus,
+    MemoryType,
     apply_defaults,
 )
 from core.contracts.memory import MemoryCapabilityInterface, MemoryQuery, MemoryRecord
@@ -39,7 +46,6 @@ class MemoryService(MemoryCapabilityInterface):
     # ------------------------------------------------------------------
 
     def store(self, record: MemoryRecord) -> bool:
-        # S13: auto-apply semantic defaults to metadata
         enriched_meta = apply_defaults(record.metadata)
         enriched = MemoryRecord(
             key=record.key,
@@ -64,7 +70,6 @@ class MemoryService(MemoryCapabilityInterface):
         return results
 
     def update(self, record: MemoryRecord) -> bool:
-        # S13: ensure semantics are preserved on update
         enriched_meta = apply_defaults(record.metadata)
         enriched = MemoryRecord(
             key=record.key,
@@ -84,24 +89,16 @@ class MemoryService(MemoryCapabilityInterface):
         return ok
 
     # ------------------------------------------------------------------
-    # S13: Lifecycle — Supersede
+    # S13 & S-NIM-05: Lifecycle — Supersede & Project Association
     # ------------------------------------------------------------------
 
     def supersede(self, old_key: str, new_record: MemoryRecord) -> bool:
-        """Replace an existing memory with a new version.
-
-        The old memory is marked SUPERSEDED (not deleted) and linked
-        to the new record.  The new record carries a back-link to the
-        old one.  This preserves decision evolution history.
-
-        Returns True only if both the old update and new insert succeed.
-        """
+        """Replace an existing memory with a new version while preserving provenance."""
         old = self._repo.get(old_key)
         if old is None:
             logger.warning("Cannot supersede: key %s not found", old_key)
             return False
 
-        # Mark old as superseded
         old_meta = dict(old.metadata)
         old_meta[META_LIFECYCLE] = LifecycleStatus.SUPERSEDED.value
         old_meta[META_SUPERSEDED_BY] = new_record.key
@@ -109,9 +106,12 @@ class MemoryService(MemoryCapabilityInterface):
         if not self._repo.replace(marked_old):
             return False
 
-        # Enrich and store new record with back-link
         new_meta = apply_defaults(new_record.metadata)
         new_meta[META_SUPERSEDES] = old_key
+        # Preserve project association if not explicitly provided
+        if META_PROJECT_ID not in new_meta and META_PROJECT_ID in old_meta:
+            new_meta[META_PROJECT_ID] = old_meta[META_PROJECT_ID]
+
         enriched_new = MemoryRecord(
             key=new_record.key,
             value=new_record.value,
@@ -120,22 +120,40 @@ class MemoryService(MemoryCapabilityInterface):
         )
         ok = self._repo.save(enriched_new)
         if ok:
-            logger.info("Memory superseded: %s → %s", old_key, new_record.key)
+            logger.info("Memory superseded: %s -> %s", old_key, new_record.key)
         return ok
+
+    def store_project_decision(
+        self,
+        project_id: str,
+        content: str,
+        tags: list[str] | None = None,
+        key: str | None = None,
+    ) -> MemoryRecord:
+        """Store an explicitly established project architectural decision."""
+        mem_key = key or f"dec_{uuid.uuid4().hex[:12]}"
+        combined_tags = list(set(["project", project_id, "decision"] + (tags or [])))
+        record = MemoryRecord(
+            key=mem_key,
+            value=content,
+            tags=combined_tags,
+            metadata={
+                META_TYPE: MemoryType.DECISION.value,
+                META_IMPORTANCE: Importance.HIGH.value,
+                META_CONFIDENCE: Confidence.EXPLICIT.value,
+                META_PROVENANCE: "project_decision",
+                META_PROJECT_ID: project_id,
+            },
+        )
+        self.store(record)
+        return record
 
     # ------------------------------------------------------------------
     # S13: Contradiction Detection
     # ------------------------------------------------------------------
 
     def detect_contradictions(self, record: MemoryRecord) -> list[MemoryRecord]:
-        """Find active memories that potentially contradict *record*.
-
-        A potential contradiction exists when two memories share the
-        same type AND have overlapping tags AND carry different values.
-
-        This method flags but does NOT auto-resolve.  Resolution is a
-        higher-layer concern (S14+).
-        """
+        """Find active memories that potentially contradict *record*."""
         mem_type = record.metadata.get(META_TYPE, DEFAULT_TYPE)
         candidates = self._repo.find(
             MemoryQuery(
@@ -161,7 +179,7 @@ class MemoryService(MemoryCapabilityInterface):
         return contradictions
 
     # ------------------------------------------------------------------
-    # Persistence-decision helpers (S6: deterministic / keyword-based)
+    # S6 & S-NIM-05: Persistence-decision helpers
     # ------------------------------------------------------------------
 
     @staticmethod
@@ -206,4 +224,66 @@ class MemoryService(MemoryCapabilityInterface):
             text,
             flags=re.IGNORECASE,
         )
+        cleaned = re.sub(
+            r"^(?:the\s+)?(?:preference|decision|memory|note|fact)\s+(?:about|regarding|on)\s+",
+            "",
+            cleaned,
+            flags=re.IGNORECASE,
+        )
         return cleaned.strip().rstrip("?!.").strip()
+
+    @staticmethod
+    def is_update_request(text: str) -> bool:
+        """Detect user intent to update or supersede a previous decision/memory."""
+        patterns = [
+            r"\bwe(?:'re| are)\s+no\s+longer\s+using\b.*\bupdate\b",
+            r"\bupdate\s+(?:that|the)?\s*decision\b",
+            r"\bupdate\s+decision\b",
+            r"\bchange\s+(?:that|the)?\s*decision\b",
+            r"\bupdate\s+my\s+preference\b",
+            r"\bupdate\s+that\b",
+        ]
+        lower = text.lower()
+        return any(re.search(p, lower) for p in patterns)
+
+    @staticmethod
+    def extract_update_details(text: str) -> tuple[str, str]:
+        """Extract (target_query, new_content) from an update instruction.
+        
+        Examples:
+            "We're no longer using the old architecture. Update that decision to terminal-first."
+            -> target_query: "architecture", new_content: "terminal-first"
+            "Update that decision: Primary environment is QEMU."
+            -> target_query: "decision", new_content: "Primary environment is QEMU."
+        """
+        # Pattern 1: "We're no longer using <target>. Update that decision to <new>."
+        m = re.search(
+            r"we(?:'re| are)\s+no\s+longer\s+using\s+([^.]+)\.\s*update\s+(?:that\s+)?(?:decision\s+)?(?:to|with)?\s*[:\-]?\s*(.+)",
+            text,
+            re.IGNORECASE,
+        )
+        if m:
+            target = m.group(1).strip()
+            new_val = m.group(2).strip().lstrip(":- ").rstrip(".")
+            return target, new_val
+
+        # Pattern 2: "Update that decision to <new>" or "Update that decision: <new>"
+        m2 = re.search(
+            r"update\s+(?:that\s+)?decision\s*(?:to|:|-)?\s*(.+)",
+            text,
+            re.IGNORECASE,
+        )
+        if m2:
+            return "decision", m2.group(1).strip().rstrip(".")
+
+        # Pattern 3: "Update that to <new>"
+        m3 = re.search(
+            r"update\s+that\s+to\s+(.+)",
+            text,
+            re.IGNORECASE,
+        )
+        if m3:
+            return "", m3.group(1).strip().rstrip(".")
+
+        return "", text.strip()
+
